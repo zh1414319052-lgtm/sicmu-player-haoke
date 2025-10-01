@@ -21,7 +21,7 @@
     <string name="settings_version">2.3.1</string>
 
     <string name="permission_needed">The app needs read storage permission in order to show songs
-        and play them !\n\nWhen aske, please allow access to photos and multimedia content on your android device.
+        and play them !\n\nWhen ask, please allow access to photos and multimedia content on your android device.
     </string>
     <!-- and write storage permissions -->
 
