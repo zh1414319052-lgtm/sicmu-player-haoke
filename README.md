@@ -39,6 +39,7 @@ Works on rather old devices (from Android 4.0).
     - shake the phone to go to next song
     - rate songs and filter by rating
     - remove file from device (on FDroid only)
+    - search songs by name
 - User Interface:
     - notification with media controls
     - disable / enable lockscreen

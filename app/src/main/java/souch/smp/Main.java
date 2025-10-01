@@ -44,6 +44,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.AdapterView;
+import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -113,6 +114,8 @@ public class Main extends AppCompatActivity {
     private LinearLayout warningLayout;
 
     private LinearLayout moreButtonsLayout;
+    private LinearLayout searchBarLayout;
+    private EditText searchText;
     private Timer closeMoreButtonsTimer;
 
     private ImageButton albumImage;
@@ -287,6 +290,9 @@ public class Main extends AppCompatActivity {
 
         moreButtonsLayout = findViewById(R.id.more_buttons);
         moreButtonsLayout.setVisibility(View.GONE);
+        searchBarLayout = findViewById(R.id.search_buttons);
+        searchBarLayout.setVisibility(View.GONE);
+        searchText = findViewById(R.id.search_text);
         setShuffleButton();
         setTextSizeButton();
 
@@ -1811,6 +1817,21 @@ public class Main extends AppCompatActivity {
     public void openShuffle(View view) {
         openShuffleMenu();
         startCloseMoreButtonsTimer();
+    }
+
+    public void openSearchBar(View view) {
+        searchBarLayout.setVisibility(View.VISIBLE);
+        toggleMoreButtons(view);
+    }
+
+    public void prevSearch(View view) {
+    }
+
+    public void nextSearch(View view) {
+    }
+
+    public void closeSearchBar(View view) {
+        searchBarLayout.setVisibility(View.GONE);
     }
 
     public void openTextSize(View view) {
