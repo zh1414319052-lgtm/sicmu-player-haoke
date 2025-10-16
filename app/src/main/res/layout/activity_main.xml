@@ -391,7 +391,7 @@
         android:id="@+id/song_list"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_above="@+id/search_buttons"
+        android:layout_above="@+id/more_buttons"
         android:layout_alignParentLeft="true"
         android:layout_below="@+id/details_layout"
         android:choiceMode="singleChoice"
@@ -401,57 +401,12 @@
         android:scrollbars="vertical" />
 
     <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-        android:id="@+id/search_buttons"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_above="@+id/more_buttons"
-        android:orientation="horizontal">
-
-        <EditText
-            android:id="@+id/search_text"
-            android:layout_height="match_parent"
-            android:layout_width="0dp"
-            android:layout_weight="1"
-            />
-
-        <ImageButton
-            android:id="@+id/next_search_button"
-            style="@style/BottomButton"
-            android:layout_width="50dp"
-            android:layout_height="match_parent"
-            android:scaleType="centerInside"
-            android:padding="12dp"
-            android:onClick="nextSearch"
-            android:longClickable="true"
-            android:src="@drawable/action_next_search" />
-
-        <ImageButton
-            android:id="@+id/prev_search_button"
-            style="@style/BottomButton"
-            android:layout_width="50dp"
-            android:layout_height="match_parent"
-            android:onClick="prevSearch"
-            android:scaleType="center"
-            android:src="@drawable/action_prev_search" />
-
-        <ImageButton
-            android:id="@+id/close_search_button"
-            style="@style/BottomButton"
-            android:layout_width="50dp"
-            android:layout_height="match_parent"
-            android:onClick="closeSearchBar"
-            android:scaleType="center"
-            android:src="@drawable/action_close" />
-
-    </LinearLayout>
-
-    <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
         android:id="@+id/more_buttons"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_above="@+id/action_button"
         android:orientation="horizontal"
-        android:weightSum="349">
+        android:weightSum="299">
 
         <!--
         icon ic_action_prev, ic_action_play, ic_action_pause, ic_action_next
@@ -470,16 +425,6 @@
             android:onClick="openSort"
             android:longClickable="true"
             android:src="@drawable/ic_menu_tree" />
-
-        <ImageButton
-            android:id="@+id/search_button"
-            style="@style/BottomButton"
-            android:layout_width="fill_parent"
-            android:layout_height="60dp"
-            android:layout_weight="50"
-            android:onClick="openSearchBar"
-            android:scaleType="center"
-            android:src="@drawable/action_search" />
 
         <!--
         <ImageButton
