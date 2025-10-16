@@ -423,7 +423,7 @@
             android:padding="12dp"
             android:onClick="nextSearch"
             android:longClickable="true"
-            android:src="@drawable/action_down" />
+            android:src="@drawable/action_next_search" />
 
         <ImageButton
             android:id="@+id/prev_search_button"
@@ -432,7 +432,7 @@
             android:layout_height="match_parent"
             android:onClick="prevSearch"
             android:scaleType="center"
-            android:src="@drawable/action_up" />
+            android:src="@drawable/action_prev_search" />
 
         <ImageButton
             android:id="@+id/close_search_button"
