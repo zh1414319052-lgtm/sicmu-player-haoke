@@ -1402,4 +1402,14 @@ public class Rows {
 
         return succeed;
     }
+
+    public ArrayList<RowSong> getRowsSongToBackup() {
+        ArrayList<RowSong> rowsSongToBackup = new ArrayList<>();
+        for (Row row : rowsUnfolded) {
+            if (row instanceof RowSong) {
+                rowsSongToBackup.add((RowSong) row);
+            }
+        }
+        return rowsSongToBackup;
+    }
 }

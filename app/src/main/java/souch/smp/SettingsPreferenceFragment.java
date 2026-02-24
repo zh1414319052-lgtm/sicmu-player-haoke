@@ -41,20 +41,30 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Formatter;
 
+import kotlin.OptIn;
+import kotlinx.serialization.InternalSerializationApi;
+import souch.smp.backup.BackupManager;
+
 public class SettingsPreferenceFragment extends PreferenceFragment
         implements SharedPreferences.OnSharedPreferenceChangeListener,
         Preference.OnPreferenceClickListener {
     private Parameters params;
     private MusicService musicSrv;
     private Intent playIntent;
+
     private boolean serviceBound = false;
     private final String RESCAN_KEY = "RESCAN";
     private final String DONATE_KEY = "DONATE";
+    private final String SAVE_BACKUP_KEY = "SAVE_BACKUP";
+    private final String LOAD_BACKUP_KEY = "LOAD_BACKUP";
     private final String START_SLEEP_TIMER_KEY = "START_SLEEP_TIMER";
     private final String CHANGELOGS_KEY = "CHANGELOGS";
     private final String RATINGS_NOT_WRITTEN_KEY = "RATINGS_NOT_WRITTEN_KEY";
     static public final int CHANGE_TEXT_SIZE = 1;
     static public final int CHANGE_THEME = 2;
+
+    private static final int SAVE_FILE_REQUEST_CODE = 3;
+    private BackupManager backupManager;
 
     // todo: improve preference default value
     @Override
@@ -115,6 +125,11 @@ public class SettingsPreferenceFragment extends PreferenceFragment
             }
         }
 
+        Preference save = findPreference(SAVE_BACKUP_KEY);
+        save.setOnPreferenceClickListener(this);
+        Preference load = findPreference(LOAD_BACKUP_KEY);
+        load.setOnPreferenceClickListener(this);
+
         Preference changelogs = findPreference(CHANGELOGS_KEY);
         changelogs.setOnPreferenceClickListener(this);
 
@@ -146,8 +161,8 @@ public class SettingsPreferenceFragment extends PreferenceFragment
         setUninitializedDefaultRatingSummary();
 
         getActivity().onContentChanged();
+        backupManager = new BackupManager(getActivity());
     }
-
 
     @Override
     public void onSharedPreferenceChanged(SharedPreferences sharedPreferences, String key) {
@@ -323,6 +338,11 @@ public class SettingsPreferenceFragment extends PreferenceFragment
     public boolean onPreferenceClick(Preference preference) {
         if (preference.getKey().equals(RESCAN_KEY)) {
             rescan();
+        }
+        else if (preference.getKey().equals(SAVE_BACKUP_KEY)) {
+            saveBackup();
+        } else if (preference.getKey().equals(LOAD_BACKUP_KEY)) {
+            loadBackup();
         } else if (preference.getKey().equals(DONATE_KEY)) {
             showDonateWebsite();
             nbDonateClick++;
@@ -370,5 +390,52 @@ public class SettingsPreferenceFragment extends PreferenceFragment
                     getResources().getString(R.string.settings_sleep_timer_start));
             findPreference(START_SLEEP_TIMER_KEY).setSummary("");
         }
+    }
+
+    public void saveBackup() {
+        // 1. Create the intent to create a new document
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+
+        // 2. Filter to only show results that can be "opened", such as files
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+
+        // 3. Set the MIME type (e.g., application/zip or text/plain depending on your backup format)
+        intent.setType("application/zip");
+
+        // 4. Provide a default filename
+        String fileName = "smp_backup_" + new SimpleDateFormat("yyyy-MM-dd_HH-mm-ss").format(new Date()) + ".zip";
+        intent.putExtra(Intent.EXTRA_TITLE, fileName);
+
+        // 5. Call the existing method with the intent
+        startSaveFileIntent(intent);
+    }
+
+    public void loadBackup() {
+
+    }
+
+    private void startSaveFileIntent(Intent intent) {
+        startActivityForResult(intent, SAVE_FILE_REQUEST_CODE);
+    }
+
+    @Override
+    public void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == SAVE_FILE_REQUEST_CODE && resultCode == android.app.Activity.RESULT_OK) {
+            if (data != null && data.getData() != null) {
+                performBackup(data.getData());
+            }
+        }
+    }
+
+    /**
+     * Gathers current app state and tells the manager to write to the chosen URI.
+     */
+    @OptIn(markerClass = InternalSerializationApi.class)
+    private void performBackup(Uri uri) {
+
+        backupManager.saveData(uri, musicSrv.getRows().getRowsSongToBackup());
+
+        Toast.makeText(getActivity(), "Backup saved successfully", Toast.LENGTH_SHORT).show();
     }
 }

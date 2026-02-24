@@ -124,6 +124,8 @@ public class RowSong extends Row {
     public long getAlbumId(){return albumId;}
     public String getFilename() {return filename;}
 
+    public String getBackupId() {return title + "_" + artist + "_" + album+ "_" + durationMs;}
+
     public void setView(RowViewHolder holder, Main main, int position) {
         super.setView(holder, main, position);
 

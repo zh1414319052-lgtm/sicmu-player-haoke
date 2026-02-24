@@ -109,6 +109,14 @@
         android:defaultValue="0"
         />
 
+    <Preference
+        android:key="SAVE_BACKUP"
+        android:title="@string/save_backup_title"/>
+
+    <Preference
+        android:key="LOAD_BACKUP"
+        android:title="@string/load_backup_title"/>
+
     <CheckBoxPreference
         android:key="ENABLE_RATING"
         android:title="@string/settings_rating"
