@@ -1,0 +1,2 @@
+Version 2.4 (on FDroid only)
+- ability to backup songs rating

@@ -15,8 +15,8 @@ android {
         applicationId "souch.smp"
         minSdkVersion 14 // 14 -> Android 4.0
         targetSdkVersion 34// Android 14
-        versionCode 32
-        versionName '2.3.1'
+        versionCode 33
+        versionName '2.4'
         vectorDrawables.useSupportLibrary = true
     }
     buildTypes {
