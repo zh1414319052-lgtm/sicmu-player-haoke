@@ -19,7 +19,6 @@
 package souch.smp;
 
 import android.content.ContentResolver;
-import android.content.ContentUris;
 import android.content.Context;
 import android.content.res.Resources;
 import android.database.Cursor;
@@ -33,14 +32,19 @@ import android.widget.Toast;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Random;
 import java.util.Timer;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.OptIn;
+
+import kotlinx.serialization.InternalSerializationApi;
+import souch.smp.backup.RowSongEntry;
 
 
 public class Rows {
@@ -1411,5 +1415,29 @@ public class Rows {
             }
         }
         return rowsSongToBackup;
+    }
+
+    @OptIn(markerClass = InternalSerializationApi.class)
+    public int applyBackupedRatings(List<RowSongEntry> rowSongEntries) {
+        if (rowSongEntries == null || rowSongEntries.isEmpty())
+            return 0;
+
+        HashMap<String, RowSongEntry> rowSongEntriesMap = new HashMap<>();
+        for (RowSongEntry entry : rowSongEntries) {
+            if(entry.getRating() > 0)
+                rowSongEntriesMap.put(entry.getId(), entry);
+        }
+
+        int numApplied = 0;
+        for (Row row : rowsUnfolded) {
+            if (row instanceof RowSong rowSong) {
+                RowSongEntry entry = rowSongEntriesMap.get(rowSong.getBackupId());
+                if (entry != null && rowSong.getRating() <= 0) {
+                    rowSong.setRating(entry.getRating(), context);
+                    numApplied++;
+                }
+            }
+        }
+        return numApplied;
     }
 }

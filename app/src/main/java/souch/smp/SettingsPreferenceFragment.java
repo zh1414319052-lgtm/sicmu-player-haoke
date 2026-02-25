@@ -18,6 +18,7 @@
 
 package souch.smp;
 
+import android.annotation.SuppressLint;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -63,7 +64,8 @@ public class SettingsPreferenceFragment extends PreferenceFragment
     static public final int CHANGE_TEXT_SIZE = 1;
     static public final int CHANGE_THEME = 2;
 
-    private static final int SAVE_FILE_REQUEST_CODE = 3;
+    private static final int SAVE_BACKUP_REQUEST_CODE = 3;
+    private static final int LOAD_BACKUP_REQUEST_CODE = 4;
     private BackupManager backupManager;
 
     // todo: improve preference default value
@@ -340,9 +342,9 @@ public class SettingsPreferenceFragment extends PreferenceFragment
             rescan();
         }
         else if (preference.getKey().equals(SAVE_BACKUP_KEY)) {
-            saveBackup();
+            startSaveBackup();
         } else if (preference.getKey().equals(LOAD_BACKUP_KEY)) {
-            loadBackup();
+            startLoadBackup();
         } else if (preference.getKey().equals(DONATE_KEY)) {
             showDonateWebsite();
             nbDonateClick++;
@@ -392,50 +394,67 @@ public class SettingsPreferenceFragment extends PreferenceFragment
         }
     }
 
-    public void saveBackup() {
-        // 1. Create the intent to create a new document
+    private static String backupMime = "application/zip";
+    public void startSaveBackup() {
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
-
-        // 2. Filter to only show results that can be "opened", such as files
         intent.addCategory(Intent.CATEGORY_OPENABLE);
-
-        // 3. Set the MIME type (e.g., application/zip or text/plain depending on your backup format)
-        intent.setType("application/zip");
-
-        // 4. Provide a default filename
-        String fileName = "smp_backup_" + new SimpleDateFormat("yyyy-MM-dd_HH-mm-ss").format(new Date()) + ".zip";
+        intent.setType(backupMime);
+        String fileName = "sicmu-player_backup_" + new SimpleDateFormat("yyyy-MM-dd_HH-mm-ss").format(new Date()) + ".zip";
         intent.putExtra(Intent.EXTRA_TITLE, fileName);
-
-        // 5. Call the existing method with the intent
-        startSaveFileIntent(intent);
+        startActivityForResult(intent, SAVE_BACKUP_REQUEST_CODE);
     }
 
-    public void loadBackup() {
-
-    }
-
-    private void startSaveFileIntent(Intent intent) {
-        startActivityForResult(intent, SAVE_FILE_REQUEST_CODE);
+    public void startLoadBackup() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType(backupMime);
+        startActivityForResult(intent, LOAD_BACKUP_REQUEST_CODE);
     }
 
     @Override
     public void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == SAVE_FILE_REQUEST_CODE && resultCode == android.app.Activity.RESULT_OK) {
+        if (requestCode == SAVE_BACKUP_REQUEST_CODE && resultCode == android.app.Activity.RESULT_OK) {
             if (data != null && data.getData() != null) {
-                performBackup(data.getData());
+                performSaveBackup(data.getData());
+            }
+        }
+        else if (requestCode == LOAD_BACKUP_REQUEST_CODE && resultCode == android.app.Activity.RESULT_OK) {
+            if (data != null && data.getData() != null) {
+                performLoadBackup(data.getData());
             }
         }
     }
 
-    /**
-     * Gathers current app state and tells the manager to write to the chosen URI.
-     */
     @OptIn(markerClass = InternalSerializationApi.class)
-    private void performBackup(Uri uri) {
-
+    private void performSaveBackup(Uri uri) {
         backupManager.saveData(uri, musicSrv.getRows().getRowsSongToBackup());
-
         Toast.makeText(getActivity(), "Backup saved successfully", Toast.LENGTH_SHORT).show();
+    }
+
+    @SuppressLint("DefaultLocale")
+    @OptIn(markerClass = InternalSerializationApi.class)
+    private void performLoadBackup(Uri uri) {
+        // Call the manager to load the data from the URI
+        souch.smp.backup.BackupData backupData = backupManager.loadData(uri);
+
+        if (backupData != null) {
+            // stop music so that we can modify the current song
+            musicSrv.pause();
+
+            Thread thread = new Thread() {
+                @Override
+                public void run() {
+                    int numSongsModified = musicSrv.getRows().applyBackupedRatings(backupData.getRowSongs());
+                    Toast.makeText(getActivity(),
+                            String.format("Restore backup successful (%d songs modified)!", numSongsModified),
+                            Toast.LENGTH_SHORT).show();
+                }
+            };
+            thread.start();
+        } else {
+            // An error occurred
+            Toast.makeText(getActivity(), "Failed to restore backup.", Toast.LENGTH_LONG).show();
+        }
     }
 }

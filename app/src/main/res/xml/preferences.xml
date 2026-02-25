@@ -109,20 +109,24 @@
         android:defaultValue="0"
         />
 
-    <Preference
-        android:key="SAVE_BACKUP"
-        android:title="@string/save_backup_title"/>
-
-    <Preference
-        android:key="LOAD_BACKUP"
-        android:title="@string/load_backup_title"/>
-
     <CheckBoxPreference
         android:key="ENABLE_RATING"
         android:title="@string/settings_rating"
         android:summary="@string/settings_rating_summary"
         android:icon="@drawable/ic_star_3_highlight"
         android:defaultValue="true"/>
+
+    <Preference
+        android:key="SAVE_BACKUP"
+        android:title="@string/save_backup_title"
+        android:summary="@string/save_backup_summary"
+        android:icon="@drawable/ic_upload"/>
+
+    <Preference
+        android:key="LOAD_BACKUP"
+        android:title="@string/load_backup_title"
+        android:summary="@string/load_backup_summary"
+        android:icon="@drawable/ic_download"/>
 
     <PreferenceCategory android:title="@string/settings_sleep_timer">
         <EditTextPreference
