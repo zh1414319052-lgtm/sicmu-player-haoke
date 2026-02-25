@@ -17,12 +17,14 @@ import java.util.zip.ZipOutputStream
 class BackupManager(private val activity: Activity) {
     @OptIn(InternalSerializationApi::class)
     fun saveData(uri: Uri, songsToBackup: List<RowSong>) {
-        val songEntries = songsToBackup.map { song ->
-            RowSongEntry(
-                id = song.getBackupId(),
-                rating = song.getRating()
-            )
-        }
+        val songEntries = songsToBackup
+            .distinctBy { it.getBackupId() }
+            .map { song ->
+                RowSongEntry(
+                    id = song.getBackupId(),
+                    rating = song.getRating()
+                )
+            }
 
         try {
             // Encode the data class to a JSON string using the explicit serializer
