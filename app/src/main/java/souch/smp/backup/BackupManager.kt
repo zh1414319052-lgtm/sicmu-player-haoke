@@ -29,8 +29,11 @@ class BackupManager(private val activity: Activity) {
         try {
             // Encode the data class to a JSON string using the explicit serializer
             val backupData = BackupData(rowSongs = songEntries)
-            val jsonString =
-                Json { prettyPrint = true }.encodeToString(BackupData.serializer(), backupData)
+            val json = Json {
+                prettyPrint = true
+                encodeDefaults = true
+            }
+            val jsonString = json.encodeToString(BackupData.serializer(), backupData)
 
             // Use the activity's ContentResolver to open an OutputStream and write the data
             activity.contentResolver.openOutputStream(uri)?.use { outputStream ->
