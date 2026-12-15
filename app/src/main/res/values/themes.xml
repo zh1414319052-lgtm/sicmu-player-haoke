@@ -5,4 +5,5 @@
     </style>
     <style name="AppThemeDark" parent="@style/Theme.AppThemeDark" />
     <style name="AppThemeWhite" parent="@style/Theme.AppThemeWhite" />
+    <style name="AppThemeIndustrial" parent="@style/Theme.AppThemeIndustrial" />
 </resources>

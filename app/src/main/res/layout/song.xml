@@ -3,89 +3,104 @@
   SicMu Player - Lightweight music player for Android
   Copyright (C) 2015  Mathieu Souchaud
   Copyright (C) 2026  Haoke Community Optimization
-
-  This program is free software: you can redistribute it and/or modify
-  it under the terms of the GNU General Public License as published by
-  the Free Software Foundation, either version 3 of the License, or
-  (at your option) any later version.
-
-  This program is distributed in the hope that it will be useful,
-  but WITHOUT ANY WARRANTY; without even the implied warranty of
-  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-  GNU General Public License for more details.
-
-  You should have received a copy of the GNU General Public License
-  along with this program.  If not, see <http://www.gnu.org/licenses/>.
 -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
+<souch.smp.TreeBranchLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/song_layout"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:gravity="center_vertical"
-    android:minHeight="44dp"
+    android:minHeight="48dp"
     android:orientation="horizontal"
-    android:paddingLeft="8dp"
-    android:paddingTop="8dp"
+    android:paddingLeft="10dp"
+    android:paddingTop="3dp"
     android:paddingRight="12dp"
-    android:paddingBottom="8dp">
+    android:paddingBottom="3dp">
 
-    <View
-        android:id="@+id/curr_play_bar"
-        android:layout_width="3dp"
-        android:layout_height="22dp"
-        android:layout_marginRight="6dp"
-        android:background="?attr/colorOnPrimary"
-        android:visibility="invisible" />
-
-    <ImageView
-        android:id="@+id/curr_play"
-        android:layout_width="16dp"
-        android:layout_height="16dp"
-        android:layout_marginRight="6dp"
-        android:scaleType="centerInside"
-        android:src="@null"
-        android:visibility="gone" />
-
+    <!-- Inner row surface: transparent for normal rows, raised ceramic hardware card for playing row -->
     <LinearLayout
-        android:layout_width="0dp"
+        android:id="@+id/row_card_container"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:orientation="vertical">
+        android:gravity="center_vertical"
+        android:minHeight="42dp"
+        android:orientation="horizontal"
+        android:paddingLeft="4dp"
+        android:paddingTop="6dp"
+        android:paddingRight="10dp"
+        android:paddingBottom="6dp">
 
-        <TextView
-            android:id="@+id/song_title"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:lineSpacingMultiplier="1.08"
-            android:maxLines="2" />
+        <View
+            android:id="@+id/curr_play_bar"
+            android:layout_width="3.5dp"
+            android:layout_height="28dp"
+            android:layout_marginRight="7dp"
+            android:background="?attr/colorOnPrimary"
+            android:visibility="gone" />
 
-        <TextView
-            android:id="@+id/song_subtitle"
-            android:layout_width="match_parent"
+        <ImageView
+            android:id="@+id/curr_play"
+            android:layout_width="14dp"
+            android:layout_height="14dp"
+            android:layout_marginRight="6dp"
+            android:scaleType="centerInside"
+            android:src="@null"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:ellipsize="end"
-            android:maxLines="1"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/song_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:lineSpacingMultiplier="1.12"
+                android:maxLines="2" />
+
+            <TextView
+                android:id="@+id/song_subtitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <!-- Right column: monospace duration/count on top + crisp 5-star rating pips below -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="10dp"
+            android:gravity="end|center_vertical"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/song_duration"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="monospace"
+                android:gravity="end"
+                android:maxLines="1"
+                android:singleLine="true" />
+
+            <souch.smp.MiniStarsView
+                android:id="@+id/rating_stars_view"
+                android:layout_width="56dp"
+                android:layout_height="12dp"
+                android:layout_marginTop="2dp"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <!-- Legacy single star retained as GONE fallback -->
+        <ImageView
+            android:id="@+id/rating_star"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
             android:visibility="gone" />
     </LinearLayout>
 
-    <TextView
-        android:id="@+id/song_duration"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginLeft="10dp"
-        android:gravity="end"
-        android:maxLines="1"
-        android:singleLine="true" />
-
-    <ImageView
-        android:id="@+id/rating_star"
-        android:layout_width="20dp"
-        android:layout_height="20dp"
-        android:layout_marginLeft="8dp"
-        android:scaleType="centerInside"
-        app:srcCompat="@drawable/ic_star_0" />
-
-</LinearLayout>
+</souch.smp.TreeBranchLayout>

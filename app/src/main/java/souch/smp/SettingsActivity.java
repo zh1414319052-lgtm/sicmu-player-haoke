@@ -20,15 +20,20 @@
 package souch.smp;
 
 import android.content.Context;
+import android.os.Build;
 import android.os.Bundle;
+import android.util.TypedValue;
 import android.view.MenuItem;
 import android.view.View;
+import android.widget.ImageButton;
 
 import androidx.appcompat.app.ActionBar;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 
 public class SettingsActivity extends AppCompatActivity {
     @Override
@@ -39,23 +44,44 @@ public class SettingsActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         Parameters params = new ParametersImpl(this);
-        setTheme(Theme.resolveSettingsThemeResId(this, params.getTheme()));
+        int themePref = params.getTheme();
+        setTheme(Theme.resolveSettingsThemeResId(this, themePref));
         super.onCreate(savedInstanceState);
 
         setContentView(R.layout.activity_settings);
         setTitle(R.string.settings_title);
 
+        boolean light = Theme.isLightTheme(this, themePref);
+        int barColor = resolveColorAttr(R.attr.colorSurfaceBar);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP && barColor != 0) {
+            getWindow().setStatusBarColor(barColor);
+            getWindow().setNavigationBarColor(barColor);
+        }
+        WindowInsetsControllerCompat controller =
+                ViewCompat.getWindowInsetsController(getWindow().getDecorView());
+        if (controller != null) {
+            controller.setAppearanceLightStatusBars(light);
+            controller.setAppearanceLightNavigationBars(light);
+        }
+
         ActionBar actionBar = getSupportActionBar();
+        View customHeader = findViewById(R.id.settings_header);
         if (actionBar != null) {
             actionBar.setDisplayHomeAsUpEnabled(true);
             actionBar.setTitle(R.string.settings_title);
+            if (customHeader != null) customHeader.setVisibility(View.GONE);
+        } else {
+            ImageButton backBtn = findViewById(R.id.settings_back_button);
+            if (backBtn != null) {
+                backBtn.setOnClickListener(v -> finish());
+            }
         }
 
         View root = findViewById(R.id.settings_root);
         ViewCompat.setOnApplyWindowInsetsListener(root, (v, windowInsets) -> {
             Insets bars = windowInsets.getInsets(
                     WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
-            v.setPadding(bars.left, 0, bars.right, bars.bottom);
+            v.setPadding(bars.left, actionBar == null ? bars.top : 0, bars.right, bars.bottom);
             return windowInsets;
         });
 
@@ -66,6 +92,14 @@ public class SettingsActivity extends AppCompatActivity {
                     .replace(R.id.settings_container, new SettingsPreferenceFragment())
                     .commit();
         }
+    }
+
+    private int resolveColorAttr(int attr) {
+        TypedValue tv = new TypedValue();
+        if (getTheme().resolveAttribute(attr, tv, true)) {
+            return tv.resourceId != 0 ? ContextCompat.getColor(this, tv.resourceId) : tv.data;
+        }
+        return 0;
     }
 
     @Override

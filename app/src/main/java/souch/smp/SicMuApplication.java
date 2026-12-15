@@ -25,7 +25,26 @@ import android.content.res.Configuration;
 
 import androidx.annotation.NonNull;
 
+import souch.smp.update.HaokeUpdateManager;
+
 public class SicMuApplication extends Application {
+    private static volatile HaokeUpdateManager updateManager;
+
+    @NonNull
+    public static HaokeUpdateManager getUpdateManager(@NonNull Context context) {
+        HaokeUpdateManager mgr = updateManager;
+        if (mgr == null) {
+            synchronized (SicMuApplication.class) {
+                mgr = updateManager;
+                if (mgr == null) {
+                    mgr = new HaokeUpdateManager(context.getApplicationContext());
+                    updateManager = mgr;
+                }
+            }
+        }
+        return mgr;
+    }
+
     @Override
     protected void attachBaseContext(Context base) {
         super.attachBaseContext(AppLocaleHelper.wrapContext(base));
@@ -35,6 +54,7 @@ public class SicMuApplication extends Application {
     public void onCreate() {
         super.onCreate();
         AppLocaleHelper.applyToApplication(this);
+        getUpdateManager(this);
     }
 
     @Override

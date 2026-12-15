@@ -21,6 +21,8 @@
     xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Used solely for HTTPS Ed25519-signed version notification check against haoke.org -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <!-- Standard runtime audio read permission on Android 13+ (API 33+) -->
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <!-- Notification controls permission on Android 13+ (API 33+) -->

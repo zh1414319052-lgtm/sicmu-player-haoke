@@ -27,19 +27,25 @@ import android.widget.TextView;
 public class RowViewHolder {
     public RowViewHolder(View view) {
         layout = view.findViewById(R.id.song_layout);
+        branchLayout = (layout instanceof TreeBranchLayout) ? (TreeBranchLayout) layout : null;
+        cardContainer = view.findViewById(R.id.row_card_container);
         playingBar = view.findViewById(R.id.curr_play_bar);
         text = view.findViewById(R.id.song_title);
         subtitle = view.findViewById(R.id.song_subtitle);
         image = view.findViewById(R.id.curr_play);
         duration = view.findViewById(R.id.song_duration);
         ratingStar = view.findViewById(R.id.rating_star);
+        ratingStarsView = view.findViewById(R.id.rating_stars_view);
     }
 
     public LinearLayout layout;
+    public TreeBranchLayout branchLayout;
+    public LinearLayout cardContainer;
     public View playingBar;
     public TextView text;
     public TextView subtitle;
     public TextView duration;
     public ImageView image;
     public ImageView ratingStar;
+    public MiniStarsView ratingStarsView;
 }

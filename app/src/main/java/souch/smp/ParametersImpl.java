@@ -297,7 +297,8 @@ public class ParametersImpl implements Parameters {
     }
 
     public Integer getTheme() {
-        return parseIntSafe(getPref().getString(PrefKeys.THEME.name(), String.valueOf(Theme.SYSTEM)), Theme.SYSTEM, 0, Theme.SYSTEM);
+        return parseIntSafe(getPref().getString(PrefKeys.THEME.name(), String.valueOf(Theme.INDUSTRIAL)),
+                Theme.INDUSTRIAL, 0, Theme.INDUSTRIAL);
     }
 
     public int getUninitializedDefaultRating() {

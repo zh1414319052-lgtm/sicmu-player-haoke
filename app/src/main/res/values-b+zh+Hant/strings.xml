@@ -170,12 +170,14 @@
         <item>深邃暗夜</item>
         <item>纯净浅白</item>
         <item>跟随系统深浅</item>
+        <item>精密工业硬件（默认）</item>
     </string-array>
     <string-array name="settings_theme_values">
         <item>0</item>
         <item>1</item>
         <item>2</item>
         <item>3</item>
+        <item>4</item>
     </string-array>
 
     <string name="settings_song_view">曲库与文件夹树</string>
@@ -460,6 +462,7 @@
 
     <string name="action_sort_recent_added">最近添加</string>
     <string name="action_sort_recent_played">最近播放</string>
+    <string name="chip_folder_tree">目录树</string>
     <string name="chip_recent_added">最近添加</string>
     <string name="chip_recent_played">最近播放</string>
     <string name="chip_queue">待播队列</string>
@@ -481,5 +484,18 @@
     <string name="rename_song_hint">输入新文件名</string>
     <string name="rename_song_ok">已重命名为：%s</string>
     <string name="rename_song_failed">重命名失败（可能存在同名文件或缺少所有文件访问权限）</string>
+
+    <!-- 浩科工具站签名更新通知 -->
+    <string name="update_check_title">检查版本更新</string>
+    <string name="update_check_summary">通过 haoke.org 签名验证检查新版本</string>
+    <string name="update_checking">正在从 haoke.org 检查更新…</string>
+    <string name="update_dialog_title">发现新版本</string>
+    <string name="update_dialog_version">浩科工具站已发布新版本 %s。</string>
+    <string name="update_btn_open_page">前往更新页</string>
+    <string name="update_btn_later">稍后提醒</string>
+    <string name="update_btn_ignore">忽略此版本</string>
+    <string name="update_up_to_date">当前已是最新版本。</string>
+    <string name="update_incompatible">检测到新版本，但暂不兼容当前设备的系统或架构。</string>
+    <string name="update_failed">暂时无法验证更新信息，请稍后再试。</string>
 
 </resources>

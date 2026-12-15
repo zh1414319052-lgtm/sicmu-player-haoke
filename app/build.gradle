@@ -8,6 +8,14 @@ android {
     namespace "souch.smp"
     signingConfigs {
         release {
+            def ksPath = System.getenv("HAOKE_KEYSTORE_PATH")
+            if (ksPath != null && !ksPath.trim().isEmpty()) {
+                storeFile file(ksPath)
+                storePassword System.getenv("HAOKE_STORE_PASS")
+                keyAlias System.getenv("HAOKE_KEY_ALIAS")
+                keyPassword System.getenv("HAOKE_KEY_PASS")
+                storeType "PKCS12"
+            }
         }
     }
     compileSdk 35
@@ -21,6 +29,9 @@ android {
         versionCode 20401
         versionName '2.4-haoke.1'
         vectorDrawables.useSupportLibrary = true
+        buildConfigField "String", "HAOKE_SOFTWARE_ID", '"6434af9c49df5e34"'
+        buildConfigField "String", "HAOKE_UPDATE_KEY_ID", '"haoke-updates-000ef7a45a5a58d5"'
+        buildConfigField "String", "HAOKE_UPDATE_PUBLIC_KEY_B64", '"+8cSV1C+t+6GipgPi3a2zjZ4T3W/Z+tZDKzzO4tQXOY="'
         resourceConfigurations += [
                 "en",
                 "zh",
@@ -37,11 +48,17 @@ android {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            buildConfigField "String", "HAOKE_UPDATE_CHANNEL", '"stable"'
+            def ksPath = System.getenv("HAOKE_KEYSTORE_PATH")
+            if (ksPath != null && !ksPath.trim().isEmpty()) {
+                signingConfig signingConfigs.release
+            }
         }
         debug {
             applicationIdSuffix ".qa"
             versionNameSuffix "-qa"
             debuggable true
+            buildConfigField "String", "HAOKE_UPDATE_CHANNEL", '"qa"'
         }
     }
     flavorDimensions "version"

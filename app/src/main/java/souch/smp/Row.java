@@ -34,7 +34,11 @@ public class Row {
 
     // must be set outside before calling setText
     public static int backgroundColor;
-    public static int levelOffset = 14;
+    public static int levelOffset = 16;
+    public static boolean industrialStyle = true;
+    public static int treeLineColor = 0xFFB8C1CD;
+    public static int accentColor = 0xFFFF521B;
+    public static int ratingOffColor = 0xFFB8C0CC;
 
     public Row(int position, int theLevel, int theTypeface) {
         genuinePos = position;
@@ -60,17 +64,29 @@ public class Row {
     public void setView(RowViewHolder holder, Main main, int position) {
         Resources res = holder.layout.getResources();
         int clampedLevel = Math.min(Math.max(level, 0), 6);
-        int leftIndentPx = convertDpToPixels(8 + clampedLevel * levelOffset, res);
-        int vertPadPx = convertDpToPixels(8, res);
+        int leftIndentPx = convertDpToPixels(10 + clampedLevel * levelOffset, res);
+        int vertPadPx = convertDpToPixels(2, res);
         int rightPadPx = convertDpToPixels(12, res);
         holder.layout.setPadding(leftIndentPx, vertPadPx, rightPadPx, vertPadPx);
+        if (holder.branchLayout != null) {
+            holder.branchLayout.setBranchSpec(clampedLevel, clampedLevel > 0, treeLineColor);
+        }
+        if (holder.cardContainer != null) {
+            holder.cardContainer.setBackground(null);
+            int padH = convertDpToPixels(4, res);
+            int padV = convertDpToPixels(6, res);
+            holder.cardContainer.setPadding(padH, padV, convertDpToPixels(8, res), padV);
+        }
         holder.text.setTypeface(null, typeface);
         holder.text.setPadding(0, 0, 0, 0);
         if (holder.subtitle != null) {
             holder.subtitle.setVisibility(View.GONE);
         }
         if (holder.playingBar != null) {
-            holder.playingBar.setVisibility(View.INVISIBLE);
+            holder.playingBar.setVisibility(View.GONE);
+        }
+        if (holder.ratingStarsView != null) {
+            holder.ratingStarsView.setVisibility(View.GONE);
         }
     }
 

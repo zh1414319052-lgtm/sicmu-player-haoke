@@ -1,0 +1,54 @@
+{
+  "project": "765ab011-9ed9-4e0d-9a61-5a690401a722",
+  "revision": 1,
+  "source_sha256": "ce264542a9b5c4090f6aa8f2fd0dafaf09d9de1a19d8b7ef28e29f23f4a84760",
+  "scale": 1.0,
+  "files": [
+    {
+      "board": "home",
+      "format": "png",
+      "file": "home.png",
+      "bytes": 111820,
+      "sha256": "c3e45cd7231a095c45851e1fe7404f3ea7197d1138b738a63f6b6b0092eb1ee7",
+      "render": {
+        "path": "/Volumes/HP_P500/gemini/sicmu_work/design/style_d_workbench/export/home.png",
+        "format": "png",
+        "width": 360,
+        "height": 640,
+        "scale": 1.0,
+        "board": "home",
+        "font": {
+          "family": "Noto Sans SC",
+          "path": "/Users/zh/.claude/skills/ui-design-prompts/assets/local-design/NotoSansSC-VF.ttf",
+          "license": "SIL OFL 1.1; commercial use allowed",
+          "licensePath": "/Users/zh/.claude/skills/ui-design-prompts/assets/local-design/NotoSansSC-OFL.txt"
+        },
+        "textAsPaths": false
+      }
+    },
+    {
+      "board": "home",
+      "format": "svg",
+      "file": "home.svg",
+      "bytes": 670038,
+      "sha256": "de4c96c626ccc21f88830387a20eb18bd97b4ad5c4226de0e9d47922bde137d5",
+      "render": {
+        "path": "/Volumes/HP_P500/gemini/sicmu_work/design/style_d_workbench/export/home.svg",
+        "format": "svg",
+        "width": 360,
+        "height": 640,
+        "scale": 1.0,
+        "board": "home",
+        "font": {
+          "family": "Noto Sans SC",
+          "path": "/Users/zh/.claude/skills/ui-design-prompts/assets/local-design/NotoSansSC-VF.ttf",
+          "license": "SIL OFL 1.1; commercial use allowed",
+          "licensePath": "/Users/zh/.claude/skills/ui-design-prompts/assets/local-design/NotoSansSC-OFL.txt"
+        },
+        "textAsPaths": true
+      }
+    }
+  ],
+  "handoff": "handoff.json",
+  "note": "SVG/PNG 是实际渲染；可编辑源是 .haoke-ui.json。目标程序仍需独立运行验证。"
+}

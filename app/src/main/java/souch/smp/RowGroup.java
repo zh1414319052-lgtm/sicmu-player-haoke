@@ -22,7 +22,10 @@ package souch.smp;
 import android.content.res.Resources;
 import android.graphics.Typeface;
 import android.support.v4.media.MediaMetadataCompat;
+import android.text.SpannableString;
+import android.text.Spanned;
 import android.text.TextUtils;
+import android.text.style.ForegroundColorSpan;
 import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewGroup;
@@ -104,7 +107,7 @@ public class RowGroup extends Row {
         if (lp != null) {
             lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
         }
-        int minHeightDp = Math.max(44, (int) (textSize * 2.4f));
+        int minHeightDp = Math.max(38, (int) (textSize * 2.15f));
         if (main != null && main.getMusicSrv() != null && main.getMusicSrv().getRows() != null
                 && main.getMusicSrv().getRows().isLastRow(position)) {
             minHeightDp += 18;
@@ -116,9 +119,12 @@ public class RowGroup extends Row {
         holder.image.setImageDrawable(null);
         holder.image.setVisibility(View.GONE);
         holder.ratingStar.setVisibility(View.GONE);
+        if (holder.ratingStarsView != null) {
+            holder.ratingStarsView.setVisibility(View.GONE);
+        }
 
         if (holder.playingBar != null) {
-            holder.playingBar.setVisibility(isFolded() && isSelected() ? View.VISIBLE : View.INVISIBLE);
+            holder.playingBar.setVisibility(isFolded() && isSelected() ? View.VISIBLE : View.GONE);
         }
 
         if (overrideBackgroundColor && backgroundOverrideColor != 0) {
@@ -129,11 +135,16 @@ public class RowGroup extends Row {
     }
 
     private void setText(TextView text) {
-        String prefix = isFolded() ? "▸ " : "▾ ";
+        String arrow = isFolded() ? "▸ " : "▾ ";
         if (pinned) {
-            prefix += "★ ";
+            String full = arrow + "★ " + name;
+            SpannableString sp = new SpannableString(full);
+            int starIdx = arrow.length();
+            sp.setSpan(new ForegroundColorSpan(Row.accentColor), starIdx, starIdx + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            text.setText(sp);
+        } else {
+            text.setText(arrow + name);
         }
-        text.setText(prefix + name);
 
         if (isFolded() && isSelected()) {
             text.setTextColor(playingTextColor);
@@ -142,6 +153,7 @@ public class RowGroup extends Row {
         }
 
         text.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSize);
+        text.setTypeface(null, level == 0 ? Typeface.BOLD : Typeface.NORMAL);
         if (params != null && params.getWrapTitles()) {
             text.setSingleLine(false);
             text.setMaxLines(2);
@@ -172,29 +184,22 @@ public class RowGroup extends Row {
     }
 
     private void setDuration(TextView duration) {
-        if (isFolded()) {
-            if (isSelected()) {
-                duration.setTextColor(playingTextColor);
-            } else {
-                duration.setTextColor(secondaryTextColor != 0 ? secondaryTextColor : normalTextColor);
-            }
-            if (params != null && params.getShowGroupTotalTime()) {
-                duration.setText(msToTime(totalDurationMs));
-            } else {
-                duration.setText(String.valueOf(nbRowSong));
-            }
+        String value;
+        if (params != null && params.getShowGroupTotalTime()) {
+            value = msToTime(totalDurationMs);
+        } else {
+            value = Row.industrialStyle ? ("[" + nbRowSong + "]") : String.valueOf(nbRowSong);
+        }
+        duration.setText(value);
+        if (isFolded() && isSelected()) {
+            duration.setTextColor(playingTextColor);
         } else {
             duration.setTextColor(secondaryTextColor != 0 ? secondaryTextColor : normalTextColor);
-            if (params != null && params.getShowGroupTotalTime()) {
-                duration.setText(msToTime(totalDurationMs));
-            } else {
-                duration.setText(String.valueOf(nbRowSong));
-            }
         }
 
-        float badgeSp = Math.max(12f, textSize * 0.82f);
+        float badgeSp = Math.max(12.5f, textSize * 0.84f);
         duration.setTextSize(TypedValue.COMPLEX_UNIT_SP, badgeSp);
-        duration.setTypeface(null, Typeface.NORMAL);
+        duration.setTypeface(Typeface.MONOSPACE, Typeface.NORMAL);
     }
 
     public String toString() {

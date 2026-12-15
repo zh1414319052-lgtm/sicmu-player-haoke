@@ -107,6 +107,69 @@
 
     <style name="Theme.AppThemeWhite" parent="Theme.AppThemeLight" />
 
+    <!-- Style D: Braun / Teenage Tactile Industrial Hardware Dialog & Popup Styles -->
+    <style name="StyleDAlertDialog" parent="Theme.AppCompat.Light.Dialog.Alert">
+        <item name="colorAccent">@color/IndOrange</item>
+        <item name="colorPrimary">@color/IndOrange</item>
+        <item name="android:windowBackground">@drawable/bg_ind_dialog</item>
+        <item name="android:textColorPrimary">@color/IndTextPrimary</item>
+        <item name="android:textColorSecondary">@color/IndTextSecondary</item>
+        <item name="android:backgroundDimAmount">0.62</item>
+        <item name="buttonBarPositiveButtonStyle">@style/StyleDDialogPositiveBtn</item>
+        <item name="buttonBarNegativeButtonStyle">@style/StyleDDialogNeutralBtn</item>
+        <item name="buttonBarNeutralButtonStyle">@style/StyleDDialogNeutralBtn</item>
+    </style>
+
+    <style name="StyleDDialogPositiveBtn" parent="Widget.AppCompat.Button.ButtonBar.AlertDialog">
+        <item name="android:textColor">@color/IndOrange</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="StyleDDialogNeutralBtn" parent="Widget.AppCompat.Button.ButtonBar.AlertDialog">
+        <item name="android:textColor">@color/IndTextPrimary</item>
+    </style>
+
+    <style name="StyleDPopupMenu" parent="Widget.AppCompat.Light.PopupMenu">
+        <item name="android:popupBackground">@drawable/bg_ind_dialog</item>
+    </style>
+
+    <!-- Style D: Industrial Hardware Light (Default Selected Style) -->
+    <style name="Theme.AppThemeIndustrial" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="android:windowBackground">@color/IndCanvas</item>
+        <item name="android:seekBarStyle">@style/SeekBarAppTheme</item>
+        <item name="android:alertDialogTheme">@style/StyleDAlertDialog</item>
+        <item name="alertDialogTheme">@style/StyleDAlertDialog</item>
+        <item name="popupMenuStyle">@style/StyleDPopupMenu</item>
+        <item name="actionBarPopupTheme">@style/StyleDPopupMenu</item>
+
+        <item name="colorPrimary">@color/IndCanvas</item>
+        <item name="colorPrimaryDark">@color/IndCanvas</item>
+        <item name="colorOnPrimary">@color/IndOrange</item>
+        <item name="colorAccent">@color/IndOrange</item>
+        <item name="colorControlActivated">@color/IndOrange</item>
+
+        <item name="colorSurfaceBar">@color/IndCanvas</item>
+        <item name="colorSurfaceElevated">@color/IndSurface</item>
+        <item name="colorSurfaceVariant">@color/IndVariant</item>
+        <item name="colorDivider">@color/IndDivider</item>
+
+        <item name="colorActionBtn">@color/IndTextPrimary</item>
+        <item name="colorRatingOn">@color/IndOrange</item>
+        <item name="colorRatingOff">@color/IndStarOff</item>
+        <item name="colorTrackLooperOn">@color/IndOrange</item>
+        <item name="colorTrackLooperOff">@color/IndTextSecondary</item>
+        <item name="colorTextPlaying">@color/IndOrange</item>
+        <item name="colorTextNotPlaying">@color/IndTextPrimary</item>
+        <item name="colorTextSecondary">@color/IndTextSecondary</item>
+
+        <item name="colorRowGroup">@color/IndCanvas</item>
+        <item name="colorRowGroup2nd">@color/IndCanvas</item>
+        <item name="colorRowSong">@color/IndCanvas</item>
+        <item name="colorRowPlayingBg">@color/IndSurface</item>
+
+        <item name="scrollbarThumb">@color/IndOrange</item>
+    </style>
+
     <!-- Settings Activity themes (with proper ActionBar / Toolbar contrast) -->
     <style name="SettingsThemeBlood" parent="Theme.AppCompat">
         <item name="android:windowBackground">@color/VinylDarkBg</item>
@@ -166,6 +229,34 @@
         <item name="colorRowSong">@color/LightCanvas</item>
         <item name="colorRowPlayingBg">@color/LightPlayingBg</item>
         <item name="scrollbarThumb">@color/DarkBlood</item>
+    </style>
+
+    <style name="SettingsThemeIndustrial" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="android:windowBackground">@color/IndCanvas</item>
+        <item name="android:alertDialogTheme">@style/StyleDAlertDialog</item>
+        <item name="alertDialogTheme">@style/StyleDAlertDialog</item>
+        <item name="colorPrimary">@color/IndCanvas</item>
+        <item name="colorPrimaryDark">@color/IndCanvas</item>
+        <item name="colorAccent">@color/IndOrange</item>
+        <item name="colorControlActivated">@color/IndOrange</item>
+        <item name="colorOnPrimary">@color/IndOrange</item>
+        <item name="colorSurfaceBar">@color/IndCanvas</item>
+        <item name="colorSurfaceElevated">@color/IndSurface</item>
+        <item name="colorSurfaceVariant">@color/IndVariant</item>
+        <item name="colorDivider">@color/IndDivider</item>
+        <item name="colorActionBtn">@color/IndTextPrimary</item>
+        <item name="colorRatingOn">@color/IndOrange</item>
+        <item name="colorRatingOff">@color/IndStarOff</item>
+        <item name="colorTrackLooperOn">@color/IndOrange</item>
+        <item name="colorTrackLooperOff">@color/IndTextSecondary</item>
+        <item name="colorTextPlaying">@color/IndOrange</item>
+        <item name="colorTextNotPlaying">@color/IndTextPrimary</item>
+        <item name="colorTextSecondary">@color/IndTextSecondary</item>
+        <item name="colorRowGroup">@color/IndCanvas</item>
+        <item name="colorRowGroup2nd">@color/IndCanvas</item>
+        <item name="colorRowSong">@color/IndCanvas</item>
+        <item name="colorRowPlayingBg">@color/IndSurface</item>
+        <item name="scrollbarThumb">@color/IndOrange</item>
     </style>
 
     <style name="BottomButton" parent="android:Widget">

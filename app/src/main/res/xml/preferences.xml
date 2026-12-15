@@ -26,7 +26,7 @@
         android:icon="@drawable/ic_palette"
         android:entryValues="@array/settings_theme_values"
         android:entries="@array/settings_theme_entries"
-        android:defaultValue="3" />
+        android:defaultValue="4" />
 
     <PreferenceScreen
         android:key="button_help"
@@ -344,6 +344,12 @@
 
     </PreferenceCategory>
 
+    <Preference
+        android:key="CHECK_HAOKE_UPDATES"
+        android:title="@string/update_check_title"
+        android:summary="@string/update_check_summary"
+        android:icon="@drawable/ic_open_external" />
+
     <PreferenceScreen
         android:key="button_about"
         android:title="@string/settings_about"
@@ -361,6 +367,12 @@
                 android:key="HAOKE_TOOLS"
                 android:title="@string/settings_haoke_tools_title"
                 android:summary="@string/settings_haoke_tools_summary"
+                android:icon="@drawable/ic_open_external" />
+
+            <Preference
+                android:key="CHECK_HAOKE_UPDATES_ABOUT"
+                android:title="@string/update_check_title"
+                android:summary="@string/update_check_summary"
                 android:icon="@drawable/ic_open_external" />
 
             <Preference

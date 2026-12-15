@@ -45,4 +45,19 @@
     <color name="LightDivider">#FFE2DFD7</color>
     <color name="LightTextPrimary">#FF181A1F</color>
     <color name="LightTextSecondary">#FF5E6572</color>
+
+    <!-- Style D: Braun / Teenage-Inspired Tactile Industrial Hardware Palette -->
+    <color name="IndCanvas">#FFE9ECF0</color>
+    <color name="IndBar">#FFE4E8EE</color>
+    <color name="IndSurface">#FFF9FAFC</color>
+    <color name="IndVariant">#FFDFE3E9</color>
+    <color name="IndDivider">#FFD5DBE3</color>
+    <color name="IndBorder">#FFCDD3DC</color>
+    <color name="IndTreeLine">#FFB8C1CD</color>
+    <color name="IndOrange">#FFFF521B</color>
+    <color name="IndOrangeDark">#FFD94010</color>
+    <color name="IndTextPrimary">#FF181A1F</color>
+    <color name="IndTextSecondary">#FF636B78</color>
+    <color name="IndLedDark">#FF1C1F26</color>
+    <color name="IndStarOff">#FFB8C0CC</color>
 </resources>

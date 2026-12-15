@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Style D: Ceramic off-white precision hardware module with subtle bottom bevel -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:top="1.5dp">
+        <shape android:shape="rectangle">
+            <solid android:color="#FFC3CAD4" />
+            <corners android:radius="12dp" />
+        </shape>
+    </item>
+    <item android:bottom="1.5dp">
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:startColor="#FFFFFFFF"
+                android:endColor="#FFF5F7FA" />
+            <stroke android:width="1dp" android:color="#FFD0D5DD" />
+            <corners android:radius="12dp" />
+        </shape>
+    </item>
+</layer-list>

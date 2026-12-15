@@ -20,7 +20,6 @@
 package souch.smp;
 
 import android.Manifest;
-import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Context;
@@ -44,7 +43,10 @@ import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.provider.Settings;
 import android.text.Editable;
+import android.text.SpannableString;
+import android.text.Spanned;
 import android.text.TextWatcher;
+import android.text.style.ForegroundColorSpan;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -80,6 +82,7 @@ import java.util.TimerTask;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.TooltipCompat;
 import androidx.core.app.ActivityCompat;
@@ -88,6 +91,10 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
+
+import souch.smp.update.HaokeUpdateDialog;
+import souch.smp.update.HaokeUpdateManager;
+import souch.smp.update.HaokeUpdateModels;
 
 import static android.os.Build.VERSION.SDK_INT;
 
@@ -121,9 +128,41 @@ public class Main extends AppCompatActivity {
 
     private Parameters params;
     private int appliedThemePref;
+    private boolean isIndustrialTheme;
 
     private Vibrator vibrator;
+    private ImageButton appButton;
     private AnimationDrawable appAnimation;
+    private HaokeUpdateManager updateManager;
+    private AlertDialog activeUpdateDialog;
+    private final HaokeUpdateManager.AutoPromptListener autoUpdatePromptListener =
+            new HaokeUpdateManager.AutoPromptListener() {
+                @Override
+                public boolean isSafeToPrompt() {
+                    boolean searchOpen = searchBarLayout != null && searchBarLayout.getVisibility() == View.VISIBLE;
+                    boolean moreOpen = moreButtonsLayout != null && moreButtonsLayout.getVisibility() == View.VISIBLE;
+                    boolean playingNow = serviceBound && musicSrv != null && musicSrv.isInState(PlayerState.Started);
+                    return !isFinishing()
+                            && !isActivityDestroyed()
+                            && activeUpdateDialog == null
+                            && !detailsOpened
+                            && !searchOpen
+                            && !moreOpen
+                            && !playingNow;
+                }
+
+                @Override
+                public void onPresentAutoUpdate(@NonNull HaokeUpdateModels.ReleaseInfo release) {
+                    if (!isSafeToPrompt()) return;
+                    activeUpdateDialog = HaokeUpdateDialog.show(
+                            Main.this, release, updateManager, () -> activeUpdateDialog = null);
+                }
+            };
+    private final Runnable attachUpdateCheckRunnable = () -> {
+        if (updateManager != null && !isFinishing() && !isActivityDestroyed()) {
+            updateManager.attachForeground(autoUpdatePromptListener);
+        }
+    };
 
     private LinearLayout detailsLayout;
     private LinearLayout seekButtonsLayout;
@@ -165,9 +204,12 @@ public class Main extends AppCompatActivity {
     private Uri pendingExternalUri = null;
     private boolean autoPlayOnOpenTriggered = false;
 
-    // Sleep timer badge & queue label
+    // Sleep timer badge & queue label & segmented tabs
     private TextView sleepBadge;
     private TextView queueLabel;
+    private TextView chipFolderTree;
+    private TextView chipRecentAdded;
+    private TextView chipRecentPlayed;
     private TextView chipOpenQueue;
 
     // Offline LRC & Embedded Lyrics panel
@@ -209,6 +251,7 @@ public class Main extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         params = new ParametersImpl(this);
         appliedThemePref = params.getTheme();
+        isIndustrialTheme = Theme.isIndustrial(this, appliedThemePref);
         setTheme(Theme.resolveThemeResId(this, appliedThemePref));
 
         super.onCreate(savedInstanceState);
@@ -216,18 +259,30 @@ public class Main extends AppCompatActivity {
 
         setContentView(R.layout.activity_main);
         finishing = false;
+        updateManager = SicMuApplication.getUpdateManager(this);
 
         applySystemBarAppearanceAndInsets();
         hideSystemBars();
 
         songView = findViewById(R.id.song_list);
         playButton = findViewById(R.id.play_button);
-        playButton.setTag(R.drawable.ic_action_play);
-        playButton.setOnTouchListener(touchListener);
+        int initPlayIcon = getPlayIconResId();
+        playButton.setImageResource(initPlayIcon);
+        playButton.setTag(initPlayIcon);
+        playButton.setOnTouchListener(keycapTouchListener);
 
         ImageButton gotoButton = findViewById(R.id.goto_button);
-        gotoButton.setOnTouchListener(touchListener);
+        gotoButton.setOnTouchListener(keycapTouchListener);
         gotoButton.setOnLongClickListener(gotoSongLongListener);
+
+        ImageButton moreButton = findViewById(R.id.more_button);
+        if (moreButton != null) {
+            moreButton.setOnTouchListener(keycapTouchListener);
+        }
+        ImageButton searchToggleBtn = findViewById(R.id.search_toggle_button);
+        if (searchToggleBtn != null) {
+            searchToggleBtn.setOnTouchListener(keycapTouchListener);
+        }
 
         posButton = findViewById(R.id.toggle_seek_buttons);
         seekButtonsOpened = false;
@@ -250,12 +305,16 @@ public class Main extends AppCompatActivity {
         searchClearButton = findViewById(R.id.search_clear_button);
         sleepBadge = findViewById(R.id.sleep_badge);
         queueLabel = findViewById(R.id.queue_label);
+        chipFolderTree = findViewById(R.id.chip_folder_tree);
+        chipRecentAdded = findViewById(R.id.chip_recent_added);
+        chipRecentPlayed = findViewById(R.id.chip_recent_played);
         chipOpenQueue = findViewById(R.id.chip_open_queue);
         setupSearchInput();
+        updateSegmentedTabsState();
 
         detailsLayout = findViewById(R.id.details_layout);
         detailsLayout.setVisibility(View.GONE);
-        detailsToggledFollowAuto = true;
+        detailsToggledFollowAuto = !isIndustrialTheme;
         detailsCoverContainer = findViewById(R.id.details_cover_container);
         detailsLyricsContainer = findViewById(R.id.details_lyrics_container);
         tabCoverBtn = findViewById(R.id.tab_cover_btn);
@@ -281,10 +340,10 @@ public class Main extends AppCompatActivity {
         final int repeatDelta = 260;
         ImageButton prevButton = findViewById(R.id.prev_button);
         prevButton.setOnLongClickListener(prevGroupLongListener);
-        prevButton.setOnTouchListener(touchListener);
+        prevButton.setOnTouchListener(keycapTouchListener);
         ImageButton nextButton = findViewById(R.id.next_button);
         nextButton.setOnLongClickListener(nextGroupLongListener);
-        nextButton.setOnTouchListener(touchListener);
+        nextButton.setOnTouchListener(keycapTouchListener);
 
         RepeatingImageButton seekButton;
         seekButton = findViewById(R.id.m20_button);
@@ -325,9 +384,16 @@ public class Main extends AppCompatActivity {
 
         applyRowThemeColors();
 
-        ImageView appButton = findViewById(R.id.app_button);
-        appButton.setBackgroundResource(R.drawable.ic_actionbar_launcher_anim);
-        appAnimation = (AnimationDrawable) appButton.getBackground();
+        appButton = findViewById(R.id.app_button);
+        if (isIndustrialTheme) {
+            appAnimation = null;
+            appButton.setBackground(null);
+            appButton.setImageResource(R.mipmap.ic_launcher);
+        } else {
+            appButton.setImageDrawable(null);
+            appButton.setBackgroundResource(R.drawable.ic_actionbar_launcher_anim);
+            appAnimation = (AnimationDrawable) appButton.getBackground();
+        }
 
         albumImage = findViewById(R.id.album_image);
         albumImage.setVisibility(View.VISIBLE);
@@ -444,8 +510,14 @@ public class Main extends AppCompatActivity {
     }
 
     private void applyRowThemeColors() {
-        Row.levelOffset = 14;
+        Row.industrialStyle = isIndustrialTheme;
+        Row.levelOffset = isIndustrialTheme ? 16 : 14;
         Row.backgroundColor = getColorFromAttr(R.attr.colorRowGroup);
+        Row.accentColor = getColorFromAttr(R.attr.colorTextPlaying);
+        Row.ratingOffColor = getColorFromAttr(R.attr.colorRatingOff);
+        Row.treeLineColor = isIndustrialTheme
+                ? ContextCompat.getColor(this, R.color.IndTreeLine)
+                : getColorFromAttr(R.attr.colorDivider);
 
         RowSong.backgroundSongColor = getColorFromAttr(R.attr.colorRowSong);
         RowSong.backgroundPlayingSongColor = getColorFromAttr(R.attr.colorRowPlayingBg);
@@ -457,6 +529,57 @@ public class Main extends AppCompatActivity {
         RowGroup.secondaryTextColor = getColorFromAttr(R.attr.colorTextSecondary);
         RowGroup.playingTextColor = getColorFromAttr(R.attr.colorTextPlaying);
         RowGroup.backgroundOverrideColor = getColorFromAttr(R.attr.colorRowGroup2nd);
+
+        if (seekbar instanceof IndustrialSeekBar) {
+            ((IndustrialSeekBar) seekbar).setStyleColors(
+                    isIndustrialTheme,
+                    Row.accentColor,
+                    isIndustrialTheme
+                            ? ContextCompat.getColor(this, R.color.IndTreeLine)
+                            : getColorFromAttr(R.attr.colorTextSecondary),
+                    isIndustrialTheme
+                            ? ContextCompat.getColor(this, R.color.IndBorder)
+                            : getColorFromAttr(R.attr.colorDivider));
+        }
+    }
+
+    private int getPlayIconResId() {
+        return isIndustrialTheme ? R.drawable.ic_key_play : R.drawable.ic_action_play;
+    }
+
+    private int getPauseIconResId() {
+        return isIndustrialTheme ? R.drawable.ic_key_pause : R.drawable.ic_action_pause;
+    }
+
+    private void updateSegmentedTabsState() {
+        if (chipFolderTree == null || chipRecentAdded == null || chipRecentPlayed == null) return;
+        Filter f = rows != null ? rows.getFilter() : Filter.TREE;
+        boolean treeActive = (f != Filter.RECENT_ADDED && f != Filter.RECENT_PLAYED);
+        boolean addedActive = (f == Filter.RECENT_ADDED);
+        boolean playedActive = (f == Filter.RECENT_PLAYED);
+
+        styleSegmentedTab(chipFolderTree, getString(R.string.chip_folder_tree), treeActive);
+        styleSegmentedTab(chipRecentAdded, getString(R.string.chip_recent_added), addedActive);
+        styleSegmentedTab(chipRecentPlayed, getString(R.string.chip_recent_played), playedActive);
+    }
+
+    private void styleSegmentedTab(TextView tab, String label, boolean active) {
+        if (tab == null) return;
+        if (active) {
+            tab.setBackgroundResource(R.drawable.bg_ind_tab_active);
+            String full = label + " •";
+            SpannableString sp = new SpannableString(full);
+            sp.setSpan(new ForegroundColorSpan(Row.accentColor),
+                    full.length() - 1, full.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            tab.setText(sp);
+            tab.setTextColor(ContextCompat.getColor(this, R.color.White));
+            tab.setTypeface(null, Typeface.BOLD);
+        } else {
+            tab.setBackgroundResource(R.drawable.bg_ind_tab_inactive);
+            tab.setText(label);
+            tab.setTextColor(getColorFromAttr(R.attr.colorTextNotPlaying));
+            tab.setTypeface(null, Typeface.NORMAL);
+        }
     }
 
     private void setupTooltips() {
@@ -894,6 +1017,7 @@ public class Main extends AppCompatActivity {
             }
             setPlaybackSpeedText();
             updateSleepAndQueueBadges();
+            updateSegmentedTabsState();
         }
 
         @Override
@@ -920,6 +1044,7 @@ public class Main extends AppCompatActivity {
                 songAdt.notifyDataSetChanged();
             } else if (row instanceof RowSong) {
                 vibrate();
+                if (updateManager != null) updateManager.notifyBusyAudioActivity();
                 rows.selectSong((RowSong) row);
                 musicSrv.playSong();
                 updatePlayButton();
@@ -1136,6 +1261,17 @@ public class Main extends AppCompatActivity {
         } else {
             updateEmptyAndWarningState();
         }
+        uiHandler.removeCallbacks(attachUpdateCheckRunnable);
+        uiHandler.postDelayed(attachUpdateCheckRunnable, 750L);
+    }
+
+    @Override
+    protected void onPause() {
+        uiHandler.removeCallbacks(attachUpdateCheckRunnable);
+        if (updateManager != null) {
+            updateManager.detachForeground();
+        }
+        super.onPause();
     }
 
     @Override
@@ -1169,6 +1305,13 @@ public class Main extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        if (activeUpdateDialog != null && activeUpdateDialog.isShowing()) {
+            try {
+                activeUpdateDialog.dismiss();
+            } catch (Exception ignored) {
+            }
+            activeUpdateDialog = null;
+        }
         super.onDestroy();
         Log.d("Main", "onDestroy");
         uiHandler.removeCallbacksAndMessages(null);
@@ -1228,12 +1371,14 @@ public class Main extends AppCompatActivity {
         } else {
             openSeekButtons(seekButtonsOpened);
             if (!musicSrv.playingPaused()) {
-                playButton.setImageResource(R.drawable.ic_action_pause);
-                playButton.setTag(R.drawable.ic_action_pause);
+                int pauseIcon = getPauseIconResId();
+                playButton.setImageResource(pauseIcon);
+                playButton.setTag(pauseIcon);
                 if (appAnimation != null) appAnimation.start();
             } else {
-                playButton.setImageResource(R.drawable.ic_action_play);
-                playButton.setTag(R.drawable.ic_action_play);
+                int playIcon = getPlayIconResId();
+                playButton.setImageResource(playIcon);
+                playButton.setTag(playIcon);
                 if (appAnimation != null) appAnimation.stop();
             }
 
@@ -1265,10 +1410,20 @@ public class Main extends AppCompatActivity {
 
     private void stopPlayButton() {
         duration.setVisibility(View.INVISIBLE);
-        seekbar.setVisibility(View.INVISIBLE);
+        if (isIndustrialTheme) {
+            seekbar.setMax(100);
+            seekbar.setProgress(0);
+            seekbar.setVisibility(View.VISIBLE);
+            if (appButton != null) {
+                appButton.setImageResource(R.mipmap.ic_launcher);
+            }
+        } else {
+            seekbar.setVisibility(View.INVISIBLE);
+        }
         currDuration.setText(R.string.app_name);
-        playButton.setImageResource(R.drawable.ic_action_play);
-        playButton.setTag(R.drawable.ic_action_play);
+        int playIcon = getPlayIconResId();
+        playButton.setImageResource(playIcon);
+        playButton.setTag(playIcon);
         if (!seekButtonsOpened)
             posButton.setImageDrawable(null);
         if (appAnimation != null) appAnimation.stop();
@@ -1277,10 +1432,10 @@ public class Main extends AppCompatActivity {
     private void openSeekButtons(boolean open) {
         seekButtonsOpened = open;
         if (open) {
-            posButton.setImageResource(R.drawable.ic_action_close_pos);
+            posButton.setImageResource(isIndustrialTheme ? R.drawable.ic_ind_chevron_up : R.drawable.ic_action_close_pos);
             seekButtonsLayout.setVisibility(View.VISIBLE);
         } else {
-            posButton.setImageResource(R.drawable.ic_action_open_pos);
+            posButton.setImageResource(isIndustrialTheme ? R.drawable.ic_ind_chevron_down : R.drawable.ic_action_open_pos);
             seekButtonsLayout.setVisibility(View.GONE);
         }
     }
@@ -1291,7 +1446,13 @@ public class Main extends AppCompatActivity {
 
     private void openDetails(boolean open) {
         detailsOpened = open;
-        detailsLayout.setVisibility(open ? View.VISIBLE : View.GONE);
+        if (open) {
+            detailsLayout.setAlpha(0f);
+            detailsLayout.setVisibility(View.VISIBLE);
+            detailsLayout.animate().alpha(1f).setDuration(150L).start();
+        } else {
+            detailsLayout.setVisibility(View.GONE);
+        }
     }
 
     public void toggleDetails(View view) {
@@ -1309,8 +1470,14 @@ public class Main extends AppCompatActivity {
             }
             if (bitmap != null) {
                 albumImage.setImageBitmap(bitmap);
+                if (isIndustrialTheme && imageNum == 0 && appButton != null) {
+                    appButton.setImageBitmap(bitmap);
+                }
             } else {
                 albumImage.setImageResource(R.drawable.ic_default_coverart);
+                if (isIndustrialTheme && imageNum == 0 && appButton != null) {
+                    appButton.setImageResource(R.mipmap.ic_launcher);
+                }
             }
         });
     }
@@ -1325,7 +1492,20 @@ public class Main extends AppCompatActivity {
                 title = trackNum + ". " + title;
             songTitle.setText(title);
 
-            songArtist.setText(rowSong.getArtist());
+            String artist = rowSong.getArtist();
+            if (artist == null || artist.isEmpty() || "<unknown>".equalsIgnoreCase(artist) || Rows.defaultStr.equals(artist)) {
+                String folder = rowSong.getFolder();
+                if (folder != null && !folder.isEmpty() && !".".equals(folder)) {
+                    songArtist.setText(folder);
+                    songArtist.setVisibility(View.VISIBLE);
+                } else {
+                    songArtist.setText("");
+                    songArtist.setVisibility(View.GONE);
+                }
+            } else {
+                songArtist.setText(artist);
+                songArtist.setVisibility(View.VISIBLE);
+            }
 
             String album = rowSong.getAlbum();
             if (rowSong.getYear() > 1000)
@@ -1361,14 +1541,16 @@ public class Main extends AppCompatActivity {
         if (detailsCoverContainer == null || detailsLyricsContainer == null) return;
         detailsCoverContainer.setVisibility(showingLyricsTab ? View.GONE : View.VISIBLE);
         detailsLyricsContainer.setVisibility(showingLyricsTab ? View.VISIBLE : View.GONE);
-        int activeColor = getColorFromAttr(R.attr.colorTextPlaying);
+        int white = ContextCompat.getColor(this, R.color.White);
         int inactiveColor = getColorFromAttr(R.attr.colorTextSecondary);
         if (tabCoverBtn != null) {
-            tabCoverBtn.setTextColor(showingLyricsTab ? inactiveColor : activeColor);
+            tabCoverBtn.setBackgroundResource(showingLyricsTab ? 0 : R.drawable.bg_ind_tab_active);
+            tabCoverBtn.setTextColor(showingLyricsTab ? inactiveColor : white);
             tabCoverBtn.setTypeface(null, showingLyricsTab ? Typeface.NORMAL : Typeface.BOLD);
         }
         if (tabLyricsBtn != null) {
-            tabLyricsBtn.setTextColor(showingLyricsTab ? activeColor : inactiveColor);
+            tabLyricsBtn.setBackgroundResource(showingLyricsTab ? R.drawable.bg_ind_tab_active : 0);
+            tabLyricsBtn.setTextColor(showingLyricsTab ? white : inactiveColor);
             tabLyricsBtn.setTypeface(null, showingLyricsTab ? Typeface.BOLD : Typeface.NORMAL);
         }
         if (lyricsHintText != null) {
@@ -1983,6 +2165,7 @@ public class Main extends AppCompatActivity {
         updateEmptyAndWarningState();
         unfoldAndscrollToCurrSong();
         setSortButton();
+        updateSegmentedTabsState();
     }
 
     public void showTreeView(View view) {
@@ -2423,6 +2606,9 @@ public class Main extends AppCompatActivity {
     }
 
     private int getTextSizeResId() {
+        if (isIndustrialTheme) {
+            return params.getChoosedTextSize() ? R.drawable.ic_ind_font_large : R.drawable.ic_ind_font_regular;
+        }
         return params.getChoosedTextSize() ? R.drawable.ic_menu_text_big : R.drawable.ic_menu_text_regular;
     }
 
@@ -2509,8 +2695,10 @@ public class Main extends AppCompatActivity {
         if (musicSrv.isInState(PlayerState.Started)) {
             musicSrv.pause();
         } else if (musicSrv.isInState(PlayerState.Paused)) {
+            if (updateManager != null) updateManager.notifyBusyAudioActivity();
             musicSrv.start();
         } else {
+            if (updateManager != null) updateManager.notifyBusyAudioActivity();
             musicSrv.playSong();
         }
         updatePlayButton();
@@ -2642,6 +2830,18 @@ public class Main extends AppCompatActivity {
         return false;
     };
 
+    private final View.OnTouchListener keycapTouchListener = (v, event) -> {
+        int action = event.getAction();
+        if (action == MotionEvent.ACTION_DOWN) {
+            vibrate();
+            v.animate().scaleX(0.95f).scaleY(0.95f).translationY(Row.convertDpToPixels(1, getResources()))
+                    .setDuration(65L).start();
+        } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            v.animate().scaleX(1f).scaleY(1f).translationY(0f).setDuration(95L).start();
+        }
+        return false;
+    };
+
     private final View.OnLongClickListener gotoSongLongListener = v -> {
         fold();
         return true;
@@ -2712,7 +2912,10 @@ public class Main extends AppCompatActivity {
             stopCloseMoreButtonsTimer();
             moreButtonsLayout.setVisibility(View.GONE);
         } else {
+            moreButtonsLayout.setAlpha(0f);
+            moreButtonsLayout.setTranslationY(Row.convertDpToPixels(8, getResources()));
             moreButtonsLayout.setVisibility(View.VISIBLE);
+            moreButtonsLayout.animate().alpha(1f).translationY(0f).setDuration(140L).start();
             startCloseMoreButtonsTimer();
         }
     }

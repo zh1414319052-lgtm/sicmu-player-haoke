@@ -27,18 +27,29 @@ public class Theme {
     public static final int NIGHT = 1;
     public static final int WHITE = 2;
     public static final int SYSTEM = 3;
+    public static final int INDUSTRIAL = 4;
 
     public static boolean isSystemNightMode(Context context) {
         if (context == null || context.getResources() == null) {
-            return true;
+            return false;
         }
         int nightFlags = context.getResources().getConfiguration().uiMode
                 & Configuration.UI_MODE_NIGHT_MASK;
         return nightFlags == Configuration.UI_MODE_NIGHT_YES;
     }
 
+    public static boolean isIndustrial(Context context, int themePref) {
+        if (themePref == INDUSTRIAL) {
+            return true;
+        }
+        if (themePref == SYSTEM) {
+            return !isSystemNightMode(context);
+        }
+        return false;
+    }
+
     public static boolean isLightTheme(Context context, int themePref) {
-        if (themePref == WHITE) {
+        if (themePref == INDUSTRIAL || themePref == WHITE) {
             return true;
         }
         if (themePref == SYSTEM) {
@@ -53,11 +64,13 @@ public class Theme {
                 return R.style.AppThemeDark;
             case WHITE:
                 return R.style.AppThemeWhite;
-            case SYSTEM:
-                return isSystemNightMode(context) ? R.style.AppTheme : R.style.AppThemeWhite;
             case BLOOD:
-            default:
                 return R.style.AppTheme;
+            case SYSTEM:
+                return isSystemNightMode(context) ? R.style.AppTheme : R.style.AppThemeIndustrial;
+            case INDUSTRIAL:
+            default:
+                return R.style.AppThemeIndustrial;
         }
     }
 
@@ -67,11 +80,13 @@ public class Theme {
                 return R.style.SettingsThemeDark;
             case WHITE:
                 return R.style.SettingsThemeLight;
-            case SYSTEM:
-                return isSystemNightMode(context) ? R.style.SettingsThemeBlood : R.style.SettingsThemeLight;
             case BLOOD:
-            default:
                 return R.style.SettingsThemeBlood;
+            case SYSTEM:
+                return isSystemNightMode(context) ? R.style.SettingsThemeBlood : R.style.SettingsThemeIndustrial;
+            case INDUSTRIAL:
+            default:
+                return R.style.SettingsThemeIndustrial;
         }
     }
 }

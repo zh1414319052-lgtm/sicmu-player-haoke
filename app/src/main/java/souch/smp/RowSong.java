@@ -34,7 +34,11 @@ import android.net.Uri;
 import android.os.Build;
 import android.provider.MediaStore;
 import android.support.v4.media.MediaMetadataCompat;
+import android.text.SpannableString;
+import android.text.Spanned;
 import android.text.TextUtils;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.RelativeSizeSpan;
 import android.util.Log;
 import android.util.Size;
 import android.util.TypedValue;
@@ -144,15 +148,18 @@ public class RowSong extends Row {
         Resources res = holder.layout.getResources();
         if (showSubtitleMode) {
             int padH = convertDpToPixels(12, res);
-            int padV = convertDpToPixels(8, res);
+            int padV = convertDpToPixels(4, res);
             holder.layout.setPadding(padH, padV, padH, padV);
+            if (holder.branchLayout != null) {
+                holder.branchLayout.setBranchSpec(0, false, treeLineColor);
+            }
         }
 
         ViewGroup.LayoutParams lp = holder.layout.getLayoutParams();
         if (lp != null) {
             lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
         }
-        int minHeightDp = Math.max(44, (int) (textSize * 2.5f));
+        int minHeightDp = Math.max(42, (int) (textSize * 2.4f));
         if (rows != null && rows.isLastRow(position)) {
             minHeightDp += 16;
         }
@@ -172,7 +179,7 @@ public class RowSong extends Row {
                 if (sub.length() > 0) {
                     holder.subtitle.setText(sub.toString());
                     holder.subtitle.setTextColor(normalSongDurationTextColor);
-                    holder.subtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, Math.max(11f, textSize * 0.78f));
+                    holder.subtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, Math.max(11.5f, textSize * 0.78f));
                     holder.subtitle.setVisibility(View.VISIBLE);
                 } else {
                     holder.subtitle.setVisibility(View.GONE);
@@ -186,23 +193,52 @@ public class RowSong extends Row {
         setCurrIcon(holder.image, main, isCurrent);
 
         if (holder.playingBar != null) {
-            holder.playingBar.setVisibility(isCurrent ? View.VISIBLE : View.INVISIBLE);
+            holder.playingBar.setVisibility(isCurrent ? View.VISIBLE : View.GONE);
         }
 
-        if (MusicService.getEnableRating()) {
-            holder.ratingStar.setVisibility(View.VISIBLE);
-            holder.ratingStar.setImageResource(getDrawableStarFromRating());
-        } else {
-            holder.ratingStar.setVisibility(View.GONE);
+        holder.ratingStar.setVisibility(View.GONE);
+        if (holder.ratingStarsView != null) {
+            if (MusicService.getEnableRating()) {
+                holder.ratingStarsView.setVisibility(View.VISIBLE);
+                int r = getRating();
+                int displayRating = r > 0 ? r : 0;
+                holder.ratingStarsView.setRating(displayRating, Row.accentColor, Row.ratingOffColor);
+            } else {
+                holder.ratingStarsView.setVisibility(View.GONE);
+            }
         }
 
-        setBackgroundColor(holder, isCurrent && backgroundPlayingSongColor != 0
-                ? backgroundPlayingSongColor : backgroundSongColor);
+        setBackgroundColor(holder, backgroundSongColor);
+        if (holder.cardContainer != null) {
+            if (isCurrent) {
+                if (Row.industrialStyle) {
+                    holder.cardContainer.setBackgroundResource(R.drawable.bg_ind_playing_card);
+                } else if (backgroundPlayingSongColor != 0) {
+                    holder.cardContainer.setBackgroundColor(backgroundPlayingSongColor);
+                }
+                int padV = convertDpToPixels(8, res);
+                holder.cardContainer.setPadding(convertDpToPixels(4, res), padV, convertDpToPixels(10, res), padV);
+            } else {
+                holder.cardContainer.setBackground(null);
+                int padV = convertDpToPixels(6, res);
+                holder.cardContainer.setPadding(convertDpToPixels(4, res), padV, convertDpToPixels(8, res), padV);
+            }
+        }
     }
 
     private void setText(TextView text, boolean isCurrent) {
-        text.setText(getText());
-        text.setTextColor(isCurrent && playingSongTextColor != 0 ? playingSongTextColor : normalSongTextColor);
+        String label = getText();
+        if (isCurrent && Row.industrialStyle) {
+            String full = "●  " + label;
+            SpannableString sp = new SpannableString(full);
+            sp.setSpan(new ForegroundColorSpan(Row.accentColor), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            sp.setSpan(new RelativeSizeSpan(0.58f), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            text.setText(sp);
+            text.setTextColor(normalSongTextColor);
+        } else {
+            text.setText(label);
+            text.setTextColor(isCurrent && playingSongTextColor != 0 ? playingSongTextColor : normalSongTextColor);
+        }
         text.setTypeface(null, isCurrent ? Typeface.BOLD : typeface);
         text.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSize);
         if (params != null && params.getWrapTitles()) {
@@ -227,13 +263,18 @@ public class RowSong extends Row {
 
     private void setDuration(TextView duration, boolean isCurrent) {
         duration.setText(msToMinutesStripSecondIfLongDuration(getDurationMs()));
-        duration.setTextColor(isCurrent && playingSongTextColor != 0
-                ? playingSongTextColor : normalSongDurationTextColor);
-        duration.setTextSize(TypedValue.COMPLEX_UNIT_SP, Math.max(12f, textSize * 0.85f));
-        duration.setTypeface(null, isCurrent ? Typeface.BOLD : typeface);
+        duration.setTextColor(Row.industrialStyle
+                ? normalSongTextColor
+                : (isCurrent && playingSongTextColor != 0 ? playingSongTextColor : normalSongDurationTextColor));
+        duration.setTextSize(TypedValue.COMPLEX_UNIT_SP, Math.max(12.5f, textSize * 0.84f));
+        duration.setTypeface(Typeface.MONOSPACE, isCurrent ? Typeface.BOLD : typeface);
     }
 
     private void setCurrIcon(ImageView img, Main main, boolean isCurrent) {
+        if (Row.industrialStyle) {
+            img.setVisibility(View.GONE);
+            return;
+        }
         if (isCurrent && main != null && main.getMusicSrv() != null) {
             int currIcon = main.getMusicSrv().playingLaunched()
                     ? R.drawable.ic_curr_play : R.drawable.ic_curr_pause;

@@ -170,12 +170,14 @@
         <item>Midnight Dark</item>
         <item>Clean Light</item>
         <item>Follow System</item>
+        <item>Industrial Hardware (Default)</item>
     </string-array>
     <string-array name="settings_theme_values">
         <item>0</item>
         <item>1</item>
         <item>2</item>
         <item>3</item>
+        <item>4</item>
     </string-array>
 
     <string name="settings_song_view">Library &amp; folder tree</string>
@@ -460,6 +462,7 @@
 
     <string name="action_sort_recent_added">Recently added</string>
     <string name="action_sort_recent_played">Recently played</string>
+    <string name="chip_folder_tree">Folders</string>
     <string name="chip_recent_added">Recent added</string>
     <string name="chip_recent_played">Recent played</string>
     <string name="chip_queue">Queue</string>
@@ -481,5 +484,18 @@
     <string name="rename_song_hint">New filename</string>
     <string name="rename_song_ok">Renamed to %s</string>
     <string name="rename_song_failed">Rename failed (file exists or storage permission required)</string>
+
+    <!-- Signed Haoke update notifications -->
+    <string name="update_check_title">Check for updates</string>
+    <string name="update_check_summary">Verify signed release notifications from haoke.org</string>
+    <string name="update_checking">Checking haoke.org for updates…</string>
+    <string name="update_dialog_title">Update available</string>
+    <string name="update_dialog_version">New version %s is available on haoke.org.</string>
+    <string name="update_btn_open_page">Open update page</string>
+    <string name="update_btn_later">Later</string>
+    <string name="update_btn_ignore">Ignore version</string>
+    <string name="update_up_to_date">You are already on the latest version.</string>
+    <string name="update_incompatible">A newer release exists, but it is not compatible with this device.</string>
+    <string name="update_failed">Unable to verify updates right now. Please try again later.</string>
 
 </resources>

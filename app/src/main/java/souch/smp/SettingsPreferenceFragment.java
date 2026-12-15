@@ -20,6 +20,7 @@
 package souch.smp;
 
 import android.app.Activity;
+import android.app.Dialog;
 import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Context;
@@ -37,9 +38,18 @@ import android.preference.EditTextPreference;
 import android.preference.ListPreference;
 import android.preference.Preference;
 import android.preference.PreferenceFragment;
+import android.preference.PreferenceScreen;
 import android.provider.Settings;
 import android.util.Log;
+import android.view.View;
+import android.view.Window;
 import android.widget.Toast;
+
+import androidx.core.content.ContextCompat;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 
 import java.io.File;
 import java.text.SimpleDateFormat;
@@ -50,6 +60,9 @@ import java.util.Locale;
 import kotlin.OptIn;
 import kotlinx.serialization.InternalSerializationApi;
 import souch.smp.backup.BackupManager;
+import souch.smp.update.HaokeUpdateDialog;
+import souch.smp.update.HaokeUpdateManager;
+import souch.smp.update.HaokeUpdateModels;
 
 @SuppressWarnings("deprecation")
 public class SettingsPreferenceFragment extends PreferenceFragment
@@ -71,6 +84,8 @@ public class SettingsPreferenceFragment extends PreferenceFragment
     private static final String ALL_FILES_ACCESS_KEY = "ALL_FILES_ACCESS";
     private static final String HAOKE_TOOLS_KEY = "HAOKE_TOOLS";
     private static final String UPSTREAM_SOURCE_KEY = "UPSTREAM_SOURCE";
+    private static final String CHECK_HAOKE_UPDATES_KEY = "CHECK_HAOKE_UPDATES";
+    private static final String CHECK_HAOKE_UPDATES_ABOUT_KEY = "CHECK_HAOKE_UPDATES_ABOUT";
 
     private static final String HAOKE_TOOLS_URL = "https://haoke.org";
     private static final String UPSTREAM_SOURCE_URL = "https://gitlab.com/souch/SMP";
@@ -121,6 +136,8 @@ public class SettingsPreferenceFragment extends PreferenceFragment
         bindClick(START_SLEEP_TIMER_KEY);
         bindClick(HAOKE_TOOLS_KEY);
         bindClick(UPSTREAM_SOURCE_KEY);
+        bindClick(CHECK_HAOKE_UPDATES_KEY);
+        bindClick(CHECK_HAOKE_UPDATES_ABOUT_KEY);
 
         Preference donate = findPreference(DONATE_KEY);
         if (donate != null) {
@@ -412,6 +429,43 @@ public class SettingsPreferenceFragment extends PreferenceFragment
     private int nbDonateClick = 0;
 
     @Override
+    public boolean onPreferenceTreeClick(PreferenceScreen preferenceScreen, Preference preference) {
+        boolean handled = super.onPreferenceTreeClick(preferenceScreen, preference);
+        if (preference instanceof PreferenceScreen) {
+            Dialog dlg = ((PreferenceScreen) preference).getDialog();
+            Activity act = getActivity();
+            if (dlg != null && dlg.getWindow() != null && act != null) {
+                Window win = dlg.getWindow();
+                boolean light = Theme.isLightTheme(act, params.getTheme());
+                int barColor = light ? ContextCompat.getColor(act, R.color.IndCanvas)
+                        : ContextCompat.getColor(act, R.color.VinylDarkBar);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                    win.setStatusBarColor(barColor);
+                    win.setNavigationBarColor(barColor);
+                }
+                View decor = win.getDecorView();
+                WindowInsetsControllerCompat controller = ViewCompat.getWindowInsetsController(decor);
+                if (controller != null) {
+                    controller.setAppearanceLightStatusBars(light);
+                    controller.setAppearanceLightNavigationBars(light);
+                }
+                View content = win.findViewById(android.R.id.content);
+                if (content != null) {
+                    content.setBackgroundColor(barColor);
+                    ViewCompat.setOnApplyWindowInsetsListener(content, (v, insets) -> {
+                        Insets bars = insets.getInsets(
+                                WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+                        v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                        return WindowInsetsCompat.CONSUMED;
+                    });
+                    ViewCompat.requestApplyInsets(content);
+                }
+            }
+        }
+        return handled;
+    }
+
+    @Override
     public boolean onPreferenceClick(Preference preference) {
         Activity act = getActivity();
         if (act == null || preference.getKey() == null) return false;
@@ -480,8 +534,31 @@ public class SettingsPreferenceFragment extends PreferenceFragment
         } else if (UPSTREAM_SOURCE_KEY.equals(key)) {
             openExternalUrl(UPSTREAM_SOURCE_URL);
             return true;
+        } else if (CHECK_HAOKE_UPDATES_KEY.equals(key) || CHECK_HAOKE_UPDATES_ABOUT_KEY.equals(key)) {
+            triggerManualUpdateCheck(act);
+            return true;
         }
         return false;
+    }
+
+    private void triggerManualUpdateCheck(Activity act) {
+        Toast.makeText(act, R.string.update_checking, Toast.LENGTH_SHORT).show();
+        HaokeUpdateManager mgr = SicMuApplication.getUpdateManager(act);
+        mgr.checkManually(outcome -> {
+            Activity cur = getActivity();
+            if (cur == null || cur.isFinishing()) return;
+            if (outcome.errorCode != null) {
+                Toast.makeText(cur, R.string.update_failed, Toast.LENGTH_LONG).show();
+                return;
+            }
+            if (outcome.availability == HaokeUpdateModels.Availability.AVAILABLE && outcome.release != null) {
+                HaokeUpdateDialog.show(cur, outcome.release, mgr, null);
+            } else if (outcome.availability == HaokeUpdateModels.Availability.INCOMPATIBLE) {
+                Toast.makeText(cur, R.string.update_incompatible, Toast.LENGTH_LONG).show();
+            } else {
+                Toast.makeText(cur, R.string.update_up_to_date, Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 
     public void rescan() {

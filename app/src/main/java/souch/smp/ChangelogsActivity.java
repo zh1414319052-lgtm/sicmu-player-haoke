@@ -40,9 +40,11 @@ import java.util.Arrays;
 import java.util.Collections;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 
 public class ChangelogsActivity extends AppCompatActivity {
     @Override
@@ -53,10 +55,25 @@ public class ChangelogsActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         Parameters params = new ParametersImpl(this);
-        setTheme(Theme.resolveThemeResId(this, params.getTheme()));
+        int themePref = params.getTheme();
+        setTheme(Theme.resolveThemeResId(this, themePref));
         super.onCreate(savedInstanceState);
 
         setContentView(R.layout.changelogs);
+
+        boolean light = Theme.isLightTheme(this, themePref);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            int barColor = light ? ContextCompat.getColor(this, R.color.IndCanvas)
+                    : ContextCompat.getColor(this, R.color.VinylDarkBar);
+            getWindow().setStatusBarColor(barColor);
+            getWindow().setNavigationBarColor(barColor);
+        }
+        WindowInsetsControllerCompat controller =
+                ViewCompat.getWindowInsetsController(getWindow().getDecorView());
+        if (controller != null) {
+            controller.setAppearanceLightStatusBars(light);
+            controller.setAppearanceLightNavigationBars(light);
+        }
 
         View root = findViewById(R.id.changelogs_layout);
         ViewCompat.setOnApplyWindowInsetsListener(root, (v, windowInsets) -> {
@@ -67,7 +84,11 @@ public class ChangelogsActivity extends AppCompatActivity {
         });
 
         ImageView appButton = findViewById(R.id.app_button);
-        appButton.setBackgroundResource(R.drawable.ic_actionbar_launcher_anim);
+        if (Theme.isIndustrial(this, themePref)) {
+            appButton.setImageResource(R.mipmap.ic_launcher);
+        } else {
+            appButton.setBackgroundResource(R.drawable.ic_actionbar_launcher_anim);
+        }
         findViewById(R.id.actions_bar).setOnClickListener(view -> finish());
 
         Button closeButton = findViewById(R.id.close_button);

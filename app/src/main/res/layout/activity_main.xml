@@ -3,19 +3,7 @@
   SicMu Player - Lightweight music player for Android
   Copyright (C) 2015  Mathieu Souchaud
   Copyright (C) 2026  Haoke Community Optimization
-
-  This program is free software: you can redistribute it and/or modify
-  it under the terms of the GNU General Public License as published by
-  the Free Software Foundation, either version 3 of the License, or
-  (at your option) any later version.
-
-  This program is distributed in the hope that it will be useful,
-  but WITHOUT ANY WARRANTY; without even the implied warranty of
-  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-  GNU General Public License for more details.
-
-  You should have received a copy of the GNU General Public License
-  along with this program.  If not, see <http://www.gnu.org/licenses/>.
+  Style D: Braun / Teenage-Inspired Tactile Industrial Hardware Layout
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -25,284 +13,326 @@
     android:background="?attr/colorPrimary"
     android:orientation="vertical">
 
-    <!-- Top Now-Playing & Search Header -->
+    <!-- 1. Top Precision Instrument Timecode & Scrubber Deck -->
     <LinearLayout
         android:id="@+id/actions_bar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="?attr/colorSurfaceBar"
+        android:layout_marginLeft="12dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginRight="12dp"
+        android:layout_marginBottom="8dp"
+        android:background="@drawable/bg_ind_module"
         android:gravity="center_vertical"
-        android:minHeight="54dp"
+        android:minHeight="64dp"
         android:orientation="horizontal"
-        android:paddingLeft="8dp"
-        android:paddingTop="6dp"
-        android:paddingRight="6dp"
-        android:paddingBottom="6dp">
+        android:paddingLeft="10dp"
+        android:paddingTop="8dp"
+        android:paddingRight="10dp"
+        android:paddingBottom="8dp">
 
-        <ImageButton
-            android:id="@+id/app_button"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:layout_marginRight="8dp"
-            android:contentDescription="@string/label_details"
-            android:onClick="toggleDetails"
-            android:scaleType="fitXY" />
-
-        <TextView
-            android:id="@+id/curr_duration"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:onClick="toggleDetails"
-            android:text="@string/app_name"
-            android:textColor="?attr/colorTextNotPlaying"
-            android:textSize="16sp"
-            android:textStyle="bold" />
-
-        <SeekBar
-            android:id="@+id/seek_bar"
-            style="@style/SeekBarAppTheme"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginLeft="4dp"
-            android:layout_marginRight="4dp"
-            android:layout_weight="1"
-            android:visibility="invisible" />
-
-        <LinearLayout
-            android:id="@+id/duration_toggle_group"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/label_seek_bar_toggle"
-            android:gravity="center_horizontal"
-            android:minWidth="46dp"
-            android:onClick="toggleSeekButtons"
-            android:orientation="vertical"
-            android:paddingLeft="4dp"
-            android:paddingTop="2dp"
-            android:paddingRight="4dp"
-            android:paddingBottom="2dp">
-
-            <TextView
-                android:id="@+id/duration"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="00:00"
-                android:textColor="?attr/colorTextSecondary"
-                android:textSize="15sp"
-                android:visibility="invisible" />
+        <!-- Left framed square cover art / hardware disc button -->
+        <FrameLayout
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginRight="10dp"
+            android:background="@drawable/bg_ind_thumb_frame"
+            android:padding="2dp">
 
             <ImageButton
-                android:id="@+id/toggle_seek_buttons"
-                android:layout_width="28dp"
-                android:layout_height="10dp"
+                android:id="@+id/app_button"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
                 android:background="@null"
-                android:clickable="false"
-                android:contentDescription="@string/label_seek_bar_toggle"
-                android:focusable="false"
-                android:scaleType="centerInside" />
+                android:contentDescription="@string/label_details"
+                android:onClick="toggleDetails"
+                android:scaleType="centerCrop"
+                android:src="@mipmap/ic_launcher" />
+        </FrameLayout>
+
+        <!-- Center Timecode Readout + Graduated Precision Tick Scrubber -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/curr_duration"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:fontFamily="monospace"
+                    android:maxLines="1"
+                    android:onClick="toggleDetails"
+                    android:text="@string/app_name"
+                    android:textColor="?attr/colorTextNotPlaying"
+                    android:textSize="13.5sp"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:id="@+id/duration_toggle_group"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:clickable="true"
+                    android:contentDescription="@string/label_seek_bar_toggle"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
+                    android:onClick="toggleSeekButtons"
+                    android:orientation="horizontal"
+                    android:paddingLeft="4dp"
+                    android:paddingRight="2dp">
+
+                    <TextView
+                        android:id="@+id/duration"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="monospace"
+                        android:text="00:00"
+                        android:textColor="?attr/colorTextNotPlaying"
+                        android:textSize="13.5sp"
+                        android:visibility="invisible" />
+
+                    <ImageButton
+                        android:id="@+id/toggle_seek_buttons"
+                        android:layout_width="18dp"
+                        android:layout_height="14dp"
+                        android:layout_marginLeft="3dp"
+                        android:background="@null"
+                        android:clickable="false"
+                        android:contentDescription="@string/label_seek_bar_toggle"
+                        android:focusable="false"
+                        android:scaleType="centerInside" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="28dp"
+                android:layout_marginTop="2dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <souch.smp.IndustrialSeekBar
+                    android:id="@+id/seek_bar"
+                    style="@style/SeekBarAppTheme"
+                    android:layout_width="0dp"
+                    android:layout_height="28dp"
+                    android:layout_weight="1"
+                    android:paddingLeft="0dp"
+                    android:paddingRight="0dp"
+                    android:visibility="invisible" />
+
+                <TextView
+                    android:id="@+id/sleep_badge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="20dp"
+                    android:layout_marginLeft="6dp"
+                    android:background="@drawable/bg_ind_led_badge"
+                    android:clickable="true"
+                    android:contentDescription="@string/label_sleep"
+                    android:focusable="true"
+                    android:fontFamily="monospace"
+                    android:gravity="center"
+                    android:onClick="openSleepTimerDialog"
+                    android:paddingLeft="6dp"
+                    android:paddingRight="6dp"
+                    android:text=""
+                    android:textColor="@color/IndOrange"
+                    android:textSize="11sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+            </LinearLayout>
         </LinearLayout>
 
-        <TextView
-            android:id="@+id/sleep_badge"
-            android:layout_width="wrap_content"
-            android:layout_height="28dp"
-            android:layout_marginRight="4dp"
-            android:background="@drawable/bg_speed_chip"
-            android:clickable="true"
-            android:contentDescription="@string/label_sleep"
-            android:focusable="true"
-            android:gravity="center"
-            android:onClick="openSleepTimerDialog"
-            android:paddingLeft="8dp"
-            android:paddingRight="8dp"
-            android:text=""
-            android:textColor="?attr/colorTextPlaying"
-            android:textSize="11sp"
-            android:textStyle="bold"
-            android:visibility="gone" />
-
+        <!-- Right Circular Tactile Ceramic Search Button -->
         <ImageButton
             android:id="@+id/search_toggle_button"
-            style="@style/BottomButton"
-            android:layout_width="42dp"
-            android:layout_height="42dp"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginLeft="8dp"
+            android:background="@drawable/bg_ind_circle_btn"
             android:contentDescription="@string/search_button_desc"
             android:onClick="toggleSearchBar"
-            android:scaleType="centerInside"
+            android:padding="8dp"
+            android:scaleType="fitCenter"
             app:srcCompat="@drawable/ic_search" />
     </LinearLayout>
 
-    <View
+    <!-- 2. Always-Visible Precision 4-Segment Hardware Tab Strip -->
+    <LinearLayout
+        android:id="@+id/segmented_tabs_tray"
         android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="?attr/colorDivider" />
+        android:layout_height="40dp"
+        android:layout_marginLeft="12dp"
+        android:layout_marginRight="12dp"
+        android:layout_marginBottom="6dp"
+        android:background="@drawable/bg_ind_segmented_tray"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="3dp">
 
-    <!-- Expandable Real-Time Search Bar & Quick Filter Chips (GitLab #99) -->
+        <TextView
+            android:id="@+id/chip_folder_tree"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@drawable/bg_ind_tab_active"
+            android:clickable="true"
+            android:ellipsize="end"
+            android:focusable="true"
+            android:gravity="center"
+            android:maxLines="1"
+            android:onClick="showTreeView"
+            android:paddingLeft="4dp"
+            android:paddingRight="4dp"
+            android:text="@string/chip_folder_tree"
+            android:textColor="@color/White"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/chip_recent_added"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginLeft="2dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_ind_tab_inactive"
+            android:clickable="true"
+            android:ellipsize="end"
+            android:focusable="true"
+            android:gravity="center"
+            android:maxLines="1"
+            android:onClick="showRecentAdded"
+            android:paddingLeft="4dp"
+            android:paddingRight="4dp"
+            android:text="@string/chip_recent_added"
+            android:textColor="?attr/colorTextNotPlaying"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/chip_recent_played"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginLeft="2dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_ind_tab_inactive"
+            android:clickable="true"
+            android:ellipsize="end"
+            android:focusable="true"
+            android:gravity="center"
+            android:maxLines="1"
+            android:onClick="showRecentPlayed"
+            android:paddingLeft="4dp"
+            android:paddingRight="4dp"
+            android:text="@string/chip_recent_played"
+            android:textColor="?attr/colorTextNotPlaying"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/chip_open_queue"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginLeft="2dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_ind_tab_inactive"
+            android:clickable="true"
+            android:ellipsize="end"
+            android:focusable="true"
+            android:gravity="center"
+            android:maxLines="1"
+            android:onClick="openQueueDialog"
+            android:paddingLeft="4dp"
+            android:paddingRight="4dp"
+            android:text="@string/chip_queue"
+            android:textColor="?attr/colorTextNotPlaying"
+            android:textSize="13sp" />
+    </LinearLayout>
+
+    <!-- 3. Expandable Real-Time Search Bar -->
     <LinearLayout
         android:id="@+id/search_bar_layout"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="?attr/colorSurfaceElevated"
-        android:orientation="vertical"
+        android:layout_marginLeft="12dp"
+        android:layout_marginRight="12dp"
+        android:layout_marginBottom="6dp"
+        android:background="@drawable/bg_ind_module"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
         android:paddingLeft="10dp"
-        android:paddingTop="8dp"
-        android:paddingRight="8dp"
-        android:paddingBottom="8dp"
+        android:paddingTop="4dp"
+        android:paddingRight="6dp"
+        android:paddingBottom="4dp"
         android:visibility="gone">
 
-        <LinearLayout
-            android:layout_width="match_parent"
+        <EditText
+            android:id="@+id/search_input"
+            android:layout_width="0dp"
+            android:layout_height="38dp"
+            android:layout_weight="1"
+            android:background="@null"
+            android:hint="@string/search_hint"
+            android:imeOptions="actionSearch"
+            android:inputType="text"
+            android:maxLines="1"
+            android:singleLine="true"
+            android:textColor="?attr/colorTextNotPlaying"
+            android:textColorHint="?attr/colorTextSecondary"
+            android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/search_count"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:layout_marginLeft="6dp"
+            android:layout_marginRight="4dp"
+            android:fontFamily="monospace"
+            android:textColor="?attr/colorTextSecondary"
+            android:textSize="12sp"
+            android:visibility="gone" />
 
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="40dp"
-                android:layout_weight="1"
-                android:background="@drawable/bg_search_input"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingLeft="12dp"
-                android:paddingRight="6dp">
+        <ImageButton
+            android:id="@+id/search_clear_button"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/search_clear_desc"
+            android:onClick="clearSearchInput"
+            android:padding="6dp"
+            android:scaleType="centerInside"
+            android:visibility="gone"
+            app:srcCompat="@drawable/ic_close" />
 
-                <EditText
-                    android:id="@+id/search_input"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:background="@null"
-                    android:hint="@string/search_hint"
-                    android:imeOptions="actionSearch"
-                    android:inputType="text"
-                    android:maxLines="1"
-                    android:singleLine="true"
-                    android:textColor="?attr/colorTextNotPlaying"
-                    android:textColorHint="?attr/colorTextSecondary"
-                    android:textSize="14sp" />
-
-                <TextView
-                    android:id="@+id/search_count"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginLeft="6dp"
-                    android:layout_marginRight="4dp"
-                    android:textColor="?attr/colorTextSecondary"
-                    android:textSize="12sp"
-                    android:visibility="gone" />
-
-                <ImageButton
-                    android:id="@+id/search_clear_button"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="@string/search_clear_desc"
-                    android:onClick="clearSearchInput"
-                    android:padding="6dp"
-                    android:scaleType="centerInside"
-                    android:visibility="gone"
-                    app:srcCompat="@drawable/ic_close" />
-            </LinearLayout>
-
-            <ImageButton
-                android:id="@+id/search_close_button"
-                style="@style/BottomButton"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:layout_marginLeft="4dp"
-                android:contentDescription="@string/search_close_desc"
-                android:onClick="closeSearchBar"
-                android:scaleType="centerInside"
-                app:srcCompat="@drawable/ic_close" />
-        </LinearLayout>
-
-        <HorizontalScrollView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="7dp"
-            android:scrollbars="none">
-
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:id="@+id/chip_folder_tree"
-                    android:layout_width="wrap_content"
-                    android:layout_height="30dp"
-                    android:layout_marginRight="8dp"
-                    android:background="@drawable/bg_speed_chip"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:onClick="showTreeView"
-                    android:paddingLeft="12dp"
-                    android:paddingRight="12dp"
-                    android:text="@string/action_sort_tree"
-                    android:textColor="?attr/colorTextNotPlaying"
-                    android:textSize="12sp" />
-
-                <TextView
-                    android:id="@+id/chip_recent_added"
-                    android:layout_width="wrap_content"
-                    android:layout_height="30dp"
-                    android:layout_marginRight="8dp"
-                    android:background="@drawable/bg_speed_chip"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:onClick="showRecentAdded"
-                    android:paddingLeft="12dp"
-                    android:paddingRight="12dp"
-                    android:text="@string/chip_recent_added"
-                    android:textColor="?attr/colorTextNotPlaying"
-                    android:textSize="12sp" />
-
-                <TextView
-                    android:id="@+id/chip_recent_played"
-                    android:layout_width="wrap_content"
-                    android:layout_height="30dp"
-                    android:layout_marginRight="8dp"
-                    android:background="@drawable/bg_speed_chip"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:onClick="showRecentPlayed"
-                    android:paddingLeft="12dp"
-                    android:paddingRight="12dp"
-                    android:text="@string/chip_recent_played"
-                    android:textColor="?attr/colorTextNotPlaying"
-                    android:textSize="12sp" />
-
-                <TextView
-                    android:id="@+id/chip_open_queue"
-                    android:layout_width="wrap_content"
-                    android:layout_height="30dp"
-                    android:background="@drawable/bg_speed_chip"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:onClick="openQueueDialog"
-                    android:paddingLeft="12dp"
-                    android:paddingRight="12dp"
-                    android:text="@string/chip_queue"
-                    android:textColor="?attr/colorTextPlaying"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-        </HorizontalScrollView>
+        <ImageButton
+            android:id="@+id/search_close_button"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/search_close_desc"
+            android:onClick="closeSearchBar"
+            android:padding="6dp"
+            android:scaleType="centerInside"
+            app:srcCompat="@drawable/ic_close" />
     </LinearLayout>
 
-    <!-- Expandable Seek, Speed & A-B Loop Bar -->
+    <!-- 4. Expandable Seek, Speed & A-B Loop Hardware Bar -->
     <LinearLayout
         android:id="@+id/seek_buttons_layout"
         android:layout_width="match_parent"
-        android:layout_height="48dp"
-        android:background="?attr/colorSurfaceElevated"
+        android:layout_height="46dp"
+        android:layout_marginLeft="12dp"
+        android:layout_marginRight="12dp"
+        android:layout_marginBottom="6dp"
+        android:background="@drawable/bg_ind_module"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingLeft="8dp"
@@ -314,17 +344,18 @@
         <TextView
             android:id="@+id/playBackSpeed"
             android:layout_width="wrap_content"
-            android:layout_height="34dp"
+            android:layout_height="30dp"
             android:layout_marginRight="6dp"
-            android:background="@drawable/bg_speed_chip"
+            android:background="@drawable/bg_ind_led_badge"
             android:contentDescription="@string/playback_speed_dialog_title"
+            android:fontFamily="monospace"
             android:gravity="center"
-            android:minWidth="52dp"
-            android:paddingLeft="10dp"
-            android:paddingRight="10dp"
+            android:minWidth="50dp"
+            android:paddingLeft="8dp"
+            android:paddingRight="8dp"
             android:text="1.0x"
-            android:textColor="?attr/colorTextPlaying"
-            android:textSize="13sp"
+            android:textColor="@color/IndOrange"
+            android:textSize="12.5sp"
             android:textStyle="bold" />
 
         <souch.smp.RepeatingImageButton
@@ -337,7 +368,7 @@
             android:onClick="seek"
             android:padding="6dp"
             android:scaleType="centerInside"
-            android:src="@drawable/action_prev" />
+            app:srcCompat="@drawable/ic_key_prev" />
 
         <TextView
             android:id="@+id/m20_text"
@@ -345,10 +376,11 @@
             android:layout_height="wrap_content"
             android:clickable="true"
             android:focusable="true"
+            android:fontFamily="monospace"
             android:onClick="seek"
             android:text="@string/seek_20s"
             android:textColor="?attr/colorTextSecondary"
-            android:textSize="12sp" />
+            android:textSize="11.5sp" />
 
         <souch.smp.RepeatingImageButton
             android:id="@+id/m5_button"
@@ -360,14 +392,15 @@
             android:onClick="seek"
             android:padding="8dp"
             android:scaleType="centerInside"
-            android:src="@drawable/action_prev" />
+            app:srcCompat="@drawable/ic_key_prev" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:fontFamily="monospace"
             android:text="@string/seek_5s"
             android:textColor="?attr/colorTextSecondary"
-            android:textSize="12sp" />
+            android:textSize="11.5sp" />
 
         <souch.smp.RepeatingImageButton
             android:id="@+id/p5_button"
@@ -379,7 +412,7 @@
             android:onClick="seek"
             android:padding="8dp"
             android:scaleType="centerInside"
-            android:src="@drawable/action_next" />
+            app:srcCompat="@drawable/ic_key_next" />
 
         <TextView
             android:id="@+id/p20_text"
@@ -387,10 +420,11 @@
             android:layout_height="wrap_content"
             android:clickable="true"
             android:focusable="true"
+            android:fontFamily="monospace"
             android:onClick="seek"
             android:text="@string/seek_20s"
             android:textColor="?attr/colorTextSecondary"
-            android:textSize="12sp" />
+            android:textSize="11.5sp" />
 
         <souch.smp.RepeatingImageButton
             android:id="@+id/p20_button"
@@ -402,12 +436,12 @@
             android:onClick="seek"
             android:padding="6dp"
             android:scaleType="centerInside"
-            android:src="@drawable/action_next" />
+            app:srcCompat="@drawable/ic_key_next" />
 
         <ImageButton
             android:id="@+id/track_looper_button"
             style="@style/BottomButton"
-            android:layout_width="44dp"
+            android:layout_width="40dp"
             android:layout_height="match_parent"
             android:contentDescription="@string/label_ab_loop"
             android:onClick="trackLooperClick"
@@ -416,12 +450,15 @@
             app:srcCompat="@drawable/ic_track_looper" />
     </LinearLayout>
 
-    <!-- Permission Warning Banner -->
+    <!-- 5. Permission Warning Banner -->
     <LinearLayout
         android:id="@+id/warning_layout"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="?attr/colorSurfaceElevated"
+        android:layout_marginLeft="12dp"
+        android:layout_marginRight="12dp"
+        android:layout_marginBottom="6dp"
+        android:background="@drawable/bg_ind_module"
         android:gravity="center_horizontal"
         android:orientation="vertical"
         android:padding="16dp"
@@ -442,7 +479,7 @@
             android:layout_width="wrap_content"
             android:layout_height="40dp"
             android:layout_marginTop="12dp"
-            android:background="@drawable/bg_primary_cta"
+            android:background="@drawable/bg_ind_keycap_orange"
             android:onClick="requestAudioPermissionFromBanner"
             android:paddingLeft="20dp"
             android:paddingRight="20dp"
@@ -453,57 +490,67 @@
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- Expandable Cover Art, Track Details & Offline Synced Lyrics Panel -->
+    <!-- 6. Expandable Ceramic Cover Art & Offline Synced Lyrics Module -->
     <LinearLayout
         android:id="@+id/details_layout"
         android:layout_width="match_parent"
-        android:layout_height="208dp"
-        android:background="?attr/colorSurfaceElevated"
+        android:layout_height="216dp"
+        android:layout_marginLeft="12dp"
+        android:layout_marginRight="12dp"
+        android:layout_marginBottom="6dp"
+        android:background="@drawable/bg_ind_module"
         android:orientation="vertical"
-        android:paddingLeft="10dp"
-        android:paddingTop="6dp"
-        android:paddingRight="10dp"
-        android:paddingBottom="8dp"
+        android:paddingLeft="12dp"
+        android:paddingTop="8dp"
+        android:paddingRight="12dp"
+        android:paddingBottom="10dp"
         android:visibility="gone">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="6dp"
+            android:layout_marginBottom="8dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <TextView
-                android:id="@+id/tab_cover_btn"
+            <LinearLayout
                 android:layout_width="wrap_content"
-                android:layout_height="26dp"
-                android:layout_marginRight="8dp"
-                android:background="@drawable/bg_speed_chip"
-                android:clickable="true"
-                android:focusable="true"
-                android:gravity="center"
-                android:onClick="showCoverDetailsTab"
-                android:paddingLeft="12dp"
-                android:paddingRight="12dp"
-                android:text="@string/tab_cover"
-                android:textColor="?attr/colorTextPlaying"
-                android:textSize="12sp"
-                android:textStyle="bold" />
+                android:layout_height="30dp"
+                android:background="@drawable/bg_ind_segmented_tray"
+                android:orientation="horizontal"
+                android:padding="2dp">
 
-            <TextView
-                android:id="@+id/tab_lyrics_btn"
-                android:layout_width="wrap_content"
-                android:layout_height="26dp"
-                android:background="@drawable/bg_speed_chip"
-                android:clickable="true"
-                android:focusable="true"
-                android:gravity="center"
-                android:onClick="showLyricsDetailsTab"
-                android:paddingLeft="12dp"
-                android:paddingRight="12dp"
-                android:text="@string/tab_lyrics"
-                android:textColor="?attr/colorTextSecondary"
-                android:textSize="12sp" />
+                <TextView
+                    android:id="@+id/tab_cover_btn"
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:background="@drawable/bg_ind_tab_active"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:onClick="showCoverDetailsTab"
+                    android:paddingLeft="12dp"
+                    android:paddingRight="12dp"
+                    android:text="@string/tab_cover"
+                    android:textColor="@color/White"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tab_lyrics_btn"
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:background="@null"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:onClick="showLyricsDetailsTab"
+                    android:paddingLeft="12dp"
+                    android:paddingRight="12dp"
+                    android:text="@string/tab_lyrics"
+                    android:textColor="?attr/colorTextSecondary"
+                    android:textSize="12sp" />
+            </LinearLayout>
 
             <View
                 android:layout_width="0dp"
@@ -536,9 +583,9 @@
                 android:layout_height="match_parent"
                 android:layout_marginRight="10dp"
                 android:layout_weight="1"
-                android:background="@null"
+                android:background="@drawable/bg_ind_thumb_frame"
                 android:contentDescription="@string/label_details"
-                android:padding="2dp"
+                android:padding="3dp"
                 android:scaleType="fitCenter" />
 
             <LinearLayout
@@ -581,8 +628,7 @@
                     android:maxLines="2"
                     android:text=""
                     android:textColor="?attr/colorTextSecondary"
-                    android:textSize="12sp"
-                    android:textStyle="italic" />
+                    android:textSize="12sp" />
 
                 <TextView
                     android:id="@+id/detail_mime"
@@ -590,6 +636,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:ellipsize="end"
+                    android:fontFamily="monospace"
                     android:maxLines="1"
                     android:text=""
                     android:textColor="?attr/colorTextSecondary"
@@ -598,7 +645,7 @@
                 <LinearLayout
                     android:id="@+id/details_rating"
                     android:layout_width="match_parent"
-                    android:layout_height="38dp"
+                    android:layout_height="36dp"
                     android:layout_marginTop="4dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
@@ -694,7 +741,12 @@
         </FrameLayout>
     </LinearLayout>
 
-    <!-- Main Folder Tree & Search Results Area -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="?attr/colorDivider" />
+
+    <!-- 7. Main Expandable Engineering Local Folder Tree -->
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
@@ -705,14 +757,17 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:choiceMode="singleChoice"
-            android:divider="?attr/colorDivider"
-            android:dividerHeight="1dp"
+            android:divider="@null"
+            android:dividerHeight="0dp"
             android:fastScrollEnabled="false"
             android:hapticFeedbackEnabled="false"
+            android:paddingTop="4dp"
+            android:paddingBottom="6dp"
+            android:clipToPadding="false"
             android:scrollbarThumbVertical="@drawable/scrollbar"
             android:scrollbars="vertical" />
 
-        <!-- Helpful Empty State -->
+        <!-- Empty State -->
         <LinearLayout
             android:id="@+id/empty_state_layout"
             android:layout_width="match_parent"
@@ -762,7 +817,7 @@
                     android:id="@+id/empty_rescan_button"
                     android:layout_width="wrap_content"
                     android:layout_height="40dp"
-                    android:background="@drawable/bg_primary_cta"
+                    android:background="@drawable/bg_ind_keycap_orange"
                     android:onClick="rescanFromEmptyState"
                     android:paddingLeft="18dp"
                     android:paddingRight="18dp"
@@ -777,7 +832,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="40dp"
                     android:layout_marginLeft="10dp"
-                    android:background="@drawable/bg_outline_cta"
+                    android:background="@drawable/bg_ind_keycap"
                     android:onClick="enableAllAudioFromEmptyState"
                     android:paddingLeft="16dp"
                     android:paddingRight="16dp"
@@ -789,79 +844,77 @@
         </LinearLayout>
     </FrameLayout>
 
-    <!-- Labeled Quick-Tools Drawer (2 balanced rows x 5 tools) -->
+    <!-- 8. Expandable 2x5 Tactile Ceramic Keycap Quick-Tools Tray -->
     <LinearLayout
         android:id="@+id/more_buttons"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="?attr/colorSurfaceElevated"
+        android:layout_marginLeft="10dp"
+        android:layout_marginTop="4dp"
+        android:layout_marginRight="10dp"
+        android:layout_marginBottom="4dp"
+        android:background="@drawable/bg_ind_segmented_tray"
         android:orientation="vertical"
+        android:padding="6dp"
         android:visibility="gone">
 
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:background="?attr/colorDivider" />
-
-        <!-- Row 1: Sort, Queue, Sleep Timer, Equalizer, Rating -->
+        <!-- Row 1: Sort, Queue, Sleep, EQ, Rating -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:baselineAligned="false"
-            android:orientation="horizontal"
-            android:paddingTop="6dp"
-            android:paddingBottom="2dp">
+            android:orientation="horizontal">
 
             <LinearLayout
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="54dp"
+                android:layout_marginRight="5dp"
                 android:layout_weight="1"
-                android:background="?attr/selectableItemBackgroundBorderless"
+                android:background="@drawable/bg_ind_keycap"
                 android:clickable="true"
                 android:contentDescription="@string/label_sort"
                 android:focusable="true"
                 android:gravity="center"
-                android:minHeight="48dp"
                 android:onClick="openSort"
                 android:orientation="vertical"
                 android:padding="4dp">
 
                 <ImageView
                     android:id="@+id/sort_button"
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
                     android:scaleType="centerInside"
                     android:src="@drawable/ic_menu_tree" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
+                    android:layout_marginTop="3dp"
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:text="@string/label_sort"
-                    android:textColor="?attr/colorTextSecondary"
+                    android:textColor="?attr/colorTextNotPlaying"
                     android:textSize="11sp" />
             </LinearLayout>
 
             <LinearLayout
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="54dp"
+                android:layout_marginRight="5dp"
                 android:layout_weight="1"
-                android:background="?attr/selectableItemBackgroundBorderless"
+                android:background="@drawable/bg_ind_keycap"
                 android:clickable="true"
                 android:contentDescription="@string/label_queue"
                 android:focusable="true"
                 android:gravity="center"
-                android:minHeight="48dp"
                 android:onClick="openQueueDialog"
                 android:orientation="vertical"
                 android:padding="4dp">
 
                 <ImageView
                     android:id="@+id/queue_button"
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
                     android:scaleType="centerInside"
                     app:srcCompat="@drawable/ic_queue" />
 
@@ -869,32 +922,32 @@
                     android:id="@+id/queue_label"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
+                    android:layout_marginTop="3dp"
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:text="@string/label_queue"
-                    android:textColor="?attr/colorTextSecondary"
+                    android:textColor="?attr/colorTextNotPlaying"
                     android:textSize="11sp" />
             </LinearLayout>
 
             <LinearLayout
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="54dp"
+                android:layout_marginRight="5dp"
                 android:layout_weight="1"
-                android:background="?attr/selectableItemBackgroundBorderless"
+                android:background="@drawable/bg_ind_keycap"
                 android:clickable="true"
                 android:contentDescription="@string/label_sleep"
                 android:focusable="true"
                 android:gravity="center"
-                android:minHeight="48dp"
                 android:onClick="openSleepTimerDialog"
                 android:orientation="vertical"
                 android:padding="4dp">
 
                 <ImageView
                     android:id="@+id/sleep_button"
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
                     android:scaleType="centerInside"
                     app:srcCompat="@drawable/ic_menu_timer" />
 
@@ -902,245 +955,242 @@
                     android:id="@+id/sleep_label"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
+                    android:layout_marginTop="3dp"
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:text="@string/label_sleep"
-                    android:textColor="?attr/colorTextSecondary"
+                    android:textColor="?attr/colorTextNotPlaying"
                     android:textSize="11sp" />
             </LinearLayout>
 
             <LinearLayout
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="54dp"
+                android:layout_marginRight="5dp"
                 android:layout_weight="1"
-                android:background="?attr/selectableItemBackgroundBorderless"
+                android:background="@drawable/bg_ind_keycap"
                 android:clickable="true"
                 android:contentDescription="@string/label_eq"
                 android:focusable="true"
                 android:gravity="center"
-                android:minHeight="48dp"
                 android:onClick="openEqualizerDialog"
                 android:orientation="vertical"
                 android:padding="4dp">
 
                 <ImageView
                     android:id="@+id/eq_button"
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
                     android:scaleType="centerInside"
                     app:srcCompat="@drawable/ic_equalizer" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
+                    android:layout_marginTop="3dp"
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:text="@string/label_eq"
-                    android:textColor="?attr/colorTextSecondary"
+                    android:textColor="?attr/colorTextNotPlaying"
                     android:textSize="11sp" />
             </LinearLayout>
 
             <LinearLayout
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="54dp"
                 android:layout_weight="1"
-                android:background="?attr/selectableItemBackgroundBorderless"
+                android:background="@drawable/bg_ind_keycap"
                 android:clickable="true"
                 android:contentDescription="@string/label_rating"
                 android:focusable="true"
                 android:gravity="center"
-                android:minHeight="48dp"
                 android:onClick="openMinRating"
                 android:orientation="vertical"
                 android:padding="4dp">
 
                 <ImageView
                     android:id="@+id/rating_button"
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
                     android:scaleType="centerInside"
                     app:srcCompat="@drawable/ic_star_5_highlight" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
+                    android:layout_marginTop="3dp"
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:text="@string/label_rating"
-                    android:textColor="?attr/colorTextSecondary"
+                    android:textColor="?attr/colorTextNotPlaying"
                     android:textSize="11sp" />
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Row 2: Font, Repeat, Shuffle, Fold All, Settings -->
+        <!-- Row 2: Font, Repeat, Shuffle, Fold, Settings -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="5dp"
             android:baselineAligned="false"
-            android:orientation="horizontal"
-            android:paddingTop="2dp"
-            android:paddingBottom="6dp">
+            android:orientation="horizontal">
 
             <LinearLayout
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="54dp"
+                android:layout_marginRight="5dp"
                 android:layout_weight="1"
-                android:background="?attr/selectableItemBackgroundBorderless"
+                android:background="@drawable/bg_ind_keycap"
                 android:clickable="true"
                 android:contentDescription="@string/label_font"
                 android:focusable="true"
                 android:gravity="center"
-                android:minHeight="48dp"
                 android:onClick="openTextSize"
                 android:orientation="vertical"
                 android:padding="4dp">
 
                 <ImageView
                     android:id="@+id/text_size_button"
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
                     android:scaleType="centerInside"
                     android:src="@drawable/ic_menu_text_big" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
+                    android:layout_marginTop="3dp"
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:text="@string/label_font"
-                    android:textColor="?attr/colorTextSecondary"
+                    android:textColor="?attr/colorTextNotPlaying"
                     android:textSize="11sp" />
             </LinearLayout>
 
             <LinearLayout
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="54dp"
+                android:layout_marginRight="5dp"
                 android:layout_weight="1"
-                android:background="?attr/selectableItemBackgroundBorderless"
+                android:background="@drawable/bg_ind_keycap"
                 android:clickable="true"
                 android:contentDescription="@string/label_repeat"
                 android:focusable="true"
                 android:gravity="center"
-                android:minHeight="48dp"
                 android:onClick="openRepeat"
                 android:orientation="vertical"
                 android:padding="4dp">
 
                 <ImageView
                     android:id="@+id/repeat_button"
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
                     android:scaleType="centerInside"
                     android:src="@drawable/ic_menu_repeat_all" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
+                    android:layout_marginTop="3dp"
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:text="@string/label_repeat"
-                    android:textColor="?attr/colorTextSecondary"
+                    android:textColor="?attr/colorTextNotPlaying"
                     android:textSize="11sp" />
             </LinearLayout>
 
             <LinearLayout
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="54dp"
+                android:layout_marginRight="5dp"
                 android:layout_weight="1"
-                android:background="?attr/selectableItemBackgroundBorderless"
+                android:background="@drawable/bg_ind_keycap"
                 android:clickable="true"
                 android:contentDescription="@string/label_shuffle"
                 android:focusable="true"
                 android:gravity="center"
-                android:minHeight="48dp"
                 android:onClick="openShuffle"
                 android:orientation="vertical"
                 android:padding="4dp">
 
                 <ImageView
                     android:id="@+id/shuffle_button"
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
                     android:scaleType="centerInside"
                     android:src="@drawable/ic_menu_no_shuffle" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
+                    android:layout_marginTop="3dp"
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:text="@string/label_shuffle"
-                    android:textColor="?attr/colorTextSecondary"
+                    android:textColor="?attr/colorTextNotPlaying"
                     android:textSize="11sp" />
             </LinearLayout>
 
             <LinearLayout
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="54dp"
+                android:layout_marginRight="5dp"
                 android:layout_weight="1"
-                android:background="?attr/selectableItemBackgroundBorderless"
+                android:background="@drawable/bg_ind_keycap"
                 android:clickable="true"
                 android:contentDescription="@string/label_fold"
                 android:focusable="true"
                 android:gravity="center"
-                android:minHeight="48dp"
                 android:onClick="foldAllFromDrawer"
                 android:orientation="vertical"
                 android:padding="4dp">
 
                 <ImageView
                     android:id="@+id/fold_all_button"
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
                     android:scaleType="centerInside"
                     app:srcCompat="@drawable/ic_fold_all" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
+                    android:layout_marginTop="3dp"
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:text="@string/label_fold"
-                    android:textColor="?attr/colorTextSecondary"
+                    android:textColor="?attr/colorTextNotPlaying"
                     android:textSize="11sp" />
             </LinearLayout>
 
             <LinearLayout
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="54dp"
                 android:layout_weight="1"
-                android:background="?attr/selectableItemBackgroundBorderless"
+                android:background="@drawable/bg_ind_keycap"
                 android:clickable="true"
                 android:contentDescription="@string/label_settings"
                 android:focusable="true"
                 android:gravity="center"
-                android:minHeight="48dp"
                 android:onClick="openSettings"
                 android:orientation="vertical"
                 android:padding="4dp">
 
                 <ImageView
                     android:id="@+id/settings_button"
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
                     android:scaleType="centerInside"
                     app:srcCompat="@drawable/ic_menu_settings" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
+                    android:layout_marginTop="3dp"
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:text="@string/label_settings"
-                    android:textColor="?attr/colorTextSecondary"
+                    android:textColor="?attr/colorTextNotPlaying"
                     android:textSize="11sp" />
             </LinearLayout>
         </LinearLayout>
@@ -1151,90 +1201,87 @@
         android:layout_height="1dp"
         android:background="?attr/colorDivider" />
 
-    <!-- Bottom Main Playback Dock -->
+    <!-- 9. Bottom 5-Key Tactile Hardware Keycap Playback Deck -->
     <LinearLayout
         android:id="@+id/action_button"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="?attr/colorSurfaceBar"
         android:gravity="center_vertical"
-        android:minHeight="62dp"
+        android:minHeight="66dp"
         android:orientation="horizontal"
-        android:paddingLeft="8dp"
-        android:paddingTop="6dp"
-        android:paddingRight="8dp"
-        android:paddingBottom="6dp">
+        android:paddingLeft="10dp"
+        android:paddingTop="8dp"
+        android:paddingRight="10dp"
+        android:paddingBottom="8dp">
 
         <ImageButton
             android:id="@+id/play_button"
             android:layout_width="0dp"
-            android:layout_height="48dp"
-            android:layout_marginLeft="2dp"
-            android:layout_marginRight="4dp"
-            android:layout_weight="1.1"
-            android:background="@drawable/bg_play_pill"
+            android:layout_height="50dp"
+            android:layout_marginRight="6dp"
+            android:layout_weight="1.05"
+            android:background="@drawable/bg_ind_keycap_orange"
             android:contentDescription="@string/label_play_pause"
             android:onClick="playOrPause"
-            android:paddingTop="10dp"
-            android:paddingBottom="10dp"
+            android:padding="11dp"
             android:scaleType="fitCenter"
-            android:src="@drawable/action_play" />
+            app:srcCompat="@drawable/ic_key_play" />
 
         <ImageButton
             android:id="@+id/prev_button"
-            style="@style/BottomButton"
             android:layout_width="0dp"
-            android:layout_height="48dp"
+            android:layout_height="50dp"
+            android:layout_marginRight="6dp"
             android:layout_weight="1"
+            android:background="@drawable/bg_ind_keycap"
             android:contentDescription="@string/label_prev"
             android:longClickable="true"
             android:onClick="playPrev"
-            android:paddingTop="10dp"
-            android:paddingBottom="10dp"
+            android:padding="12dp"
             android:scaleType="fitCenter"
-            android:src="@drawable/action_prev" />
+            app:srcCompat="@drawable/ic_key_prev" />
 
         <ImageButton
             android:id="@+id/next_button"
-            style="@style/BottomButton"
             android:layout_width="0dp"
-            android:layout_height="48dp"
+            android:layout_height="50dp"
+            android:layout_marginRight="6dp"
             android:layout_weight="1"
+            android:background="@drawable/bg_ind_keycap"
             android:contentDescription="@string/label_next"
             android:longClickable="true"
             android:onClick="playNext"
-            android:paddingTop="10dp"
-            android:paddingBottom="10dp"
+            android:padding="12dp"
             android:scaleType="fitCenter"
-            android:src="@drawable/action_next" />
+            app:srcCompat="@drawable/ic_key_next" />
 
         <ImageButton
             android:id="@+id/goto_button"
-            style="@style/BottomButton"
             android:layout_width="0dp"
-            android:layout_height="48dp"
+            android:layout_height="50dp"
+            android:layout_marginRight="6dp"
             android:layout_weight="1"
+            android:background="@drawable/bg_ind_keycap"
             android:contentDescription="@string/label_locate"
             android:longClickable="true"
             android:onClick="gotoCurrSong"
-            android:paddingTop="12dp"
-            android:paddingBottom="12dp"
+            android:padding="12dp"
             android:scaleType="fitCenter"
-            android:src="@drawable/action_goto_play" />
+            app:srcCompat="@drawable/ic_key_locate" />
 
         <ImageButton
             android:id="@+id/more_button"
-            style="@style/BottomButton"
             android:layout_width="0dp"
-            android:layout_height="48dp"
+            android:layout_height="50dp"
             android:layout_weight="1"
+            android:background="@drawable/bg_ind_keycap"
             android:contentDescription="@string/label_more"
             android:longClickable="true"
             android:onClick="toggleMoreButtons"
-            android:paddingTop="10dp"
-            android:paddingBottom="10dp"
+            android:padding="12dp"
             android:scaleType="fitCenter"
-            app:srcCompat="@drawable/ic_option" />
+            app:srcCompat="@drawable/ic_key_more" />
     </LinearLayout>
 
 </LinearLayout>

@@ -29,9 +29,11 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 
 public class DonateActivity extends AppCompatActivity {
     @Override
@@ -42,10 +44,25 @@ public class DonateActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         Parameters params = new ParametersImpl(this);
-        setTheme(Theme.resolveThemeResId(this, params.getTheme()));
+        int themePref = params.getTheme();
+        setTheme(Theme.resolveThemeResId(this, themePref));
         super.onCreate(savedInstanceState);
 
         setContentView(R.layout.donate);
+
+        boolean light = Theme.isLightTheme(this, themePref);
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
+            int barColor = light ? ContextCompat.getColor(this, R.color.IndCanvas)
+                    : ContextCompat.getColor(this, R.color.VinylDarkBar);
+            getWindow().setStatusBarColor(barColor);
+            getWindow().setNavigationBarColor(barColor);
+        }
+        WindowInsetsControllerCompat controller =
+                ViewCompat.getWindowInsetsController(getWindow().getDecorView());
+        if (controller != null) {
+            controller.setAppearanceLightStatusBars(light);
+            controller.setAppearanceLightNavigationBars(light);
+        }
 
         View root = findViewById(R.id.donate_layout);
         ViewCompat.setOnApplyWindowInsetsListener(root, (v, windowInsets) -> {
@@ -56,7 +73,11 @@ public class DonateActivity extends AppCompatActivity {
         });
 
         ImageView appButton = findViewById(R.id.app_button);
-        appButton.setBackgroundResource(R.drawable.ic_actionbar_launcher_anim);
+        if (Theme.isIndustrial(this, themePref)) {
+            appButton.setImageResource(R.mipmap.ic_launcher);
+        } else {
+            appButton.setBackgroundResource(R.drawable.ic_actionbar_launcher_anim);
+        }
         findViewById(R.id.actions_bar).setOnClickListener(view -> openDonate(null));
 
         TextView donateText = findViewById(R.id.donate_text);
