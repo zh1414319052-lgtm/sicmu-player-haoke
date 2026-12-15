@@ -364,4 +364,122 @@
     <string name="enabled">Enabled</string>
     <string name="disabled">Disabled</string>
 
+    <!-- Round 2: Pinned folders, multi-sort, lyrics, queue/M3U, per-folder resume, sleep, EQ, widgets, history, automation, share/rename -->
+    <string name="action_ok">OK</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="label_queue">Queue</string>
+    <string name="label_sleep">Sleep</string>
+    <string name="label_eq">EQ</string>
+    <string name="label_fold">Fold</string>
+
+    <string name="action_pin_folder">Pin folder to top</string>
+    <string name="action_unpin_folder">Unpin folder</string>
+    <string name="toast_folder_pinned">Pinned folder: %s</string>
+    <string name="toast_folder_unpinned">Unpinned folder: %s</string>
+    <string name="action_track_sort_order">Track order inside folders…</string>
+    <string name="song_sort_order_title">Track sort order</string>
+    <string-array name="song_sort_order_entries">
+        <item>Default (Album / Track or Filename)</item>
+        <item>Newest modified first</item>
+        <item>Filename (A–Z)</item>
+        <item>Album &amp; track number</item>
+        <item>Longest duration first</item>
+    </string-array>
+    <string-array name="song_sort_order_values">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+    </string-array>
+
+    <string name="tab_cover">Cover</string>
+    <string name="tab_lyrics">Lyrics</string>
+    <string name="lyrics_empty">No local .lrc or embedded lyrics found for this track.</string>
+    <string name="lyrics_seek_hint">Tap any synced lyric line to seek</string>
+
+    <string name="action_play_next">Play next</string>
+    <string name="action_add_to_queue">Add to queue</string>
+    <string name="action_add_folder_to_queue">Add folder to queue</string>
+    <string name="action_export_folder_m3u">Export folder as M3U playlist</string>
+    <string name="toast_play_next_added">Will play next: %s</string>
+    <string name="toast_queue_added">Added to queue: %s</string>
+    <string name="toast_folder_queue_added">Added %d tracks to queue</string>
+    <string name="queue_dialog_title">Play queue (%d)</string>
+    <string name="queue_empty">Queue is empty. Long-press any track or folder to add, or import an M3U playlist.</string>
+    <string name="queue_import_m3u">Import M3U</string>
+    <string name="queue_export_m3u">Export M3U</string>
+    <string name="queue_clear">Clear</string>
+    <string name="queue_cleared_toast">Play queue cleared</string>
+    <string name="queue_removed_toast">Removed from queue</string>
+    <string name="m3u_export_success">Exported %d tracks to M3U</string>
+    <string name="m3u_export_failed">Failed to export M3U playlist</string>
+    <string name="m3u_export_empty">No tracks to export</string>
+    <string name="m3u_import_success">Imported %d matching tracks to queue</string>
+    <string name="m3u_import_none">No matching local tracks found in this M3U file</string>
+
+    <string name="action_resume_folder">Resume folder playback</string>
+    <string name="action_resume_folder_at">Resume: %1$s (%2$s)</string>
+    <string name="settings_save_folder_pos_title">Remember progress per folder</string>
+    <string name="settings_save_folder_pos_summary">Keep independent playback bookmarks for audiobooks, podcasts and each folder</string>
+
+    <string name="sleep_dialog_title">Sleep timer (12s gentle fade-out)</string>
+    <string name="sleep_15m">15 minutes</string>
+    <string name="sleep_30m">30 minutes</string>
+    <string name="sleep_45m">45 minutes</string>
+    <string name="sleep_60m">60 minutes</string>
+    <string name="sleep_end_of_track">Stop after current track</string>
+    <string name="sleep_end_of_folder">Stop after current folder</string>
+    <string name="sleep_cancel">Cancel sleep timer</string>
+    <string name="sleep_toast_minutes">Sleep timer set for %d min (with fade-out)</string>
+    <string name="sleep_toast_end_track">Will pause after current track ends</string>
+    <string name="sleep_toast_end_folder">Will pause after current folder ends</string>
+    <string name="sleep_toast_cancelled">Sleep timer cancelled</string>
+    <string name="sleep_badge_track">1T</string>
+    <string name="sleep_badge_folder">1F</string>
+
+    <string name="eq_dialog_title">Equalizer &amp; Sound FX</string>
+    <string-array name="eq_presets">
+        <item>Off (Direct)</item>
+        <item>Flat</item>
+        <item>Clear Voice (Podcast / Audiobook)</item>
+        <item>Night Bass</item>
+        <item>Pop &amp; Rock</item>
+        <item>Acoustic</item>
+        <item>Custom</item>
+    </string-array>
+    <string name="eq_bass_boost">Bass boost: %d%%</string>
+    <string name="eq_system_eq">System EQ</string>
+    <string name="eq_system_eq_unavailable">No system equalizer app found on this device</string>
+    <string name="eq_reset">Reset</string>
+
+    <string name="widget_compact_name">SicMu Compact (4×1)</string>
+    <string name="widget_large_name">SicMu Cover &amp; Folder (4×2)</string>
+    <string name="widget_tap_to_open">Tap to open library</string>
+    <string name="widget_idle_hint">Local folder music player</string>
+
+    <string name="action_sort_recent_added">Recently added</string>
+    <string name="action_sort_recent_played">Recently played</string>
+    <string name="chip_recent_added">Recent added</string>
+    <string name="chip_recent_played">Recent played</string>
+    <string name="chip_queue">Queue</string>
+    <string name="empty_recent_played_title">No listening history yet</string>
+    <string name="empty_recent_played_subtitle">Tracks you play will appear here automatically.</string>
+
+    <string name="settings_autoplay_open_title">Auto-play on app launch</string>
+    <string name="settings_autoplay_open_summary">Automatically resume playback when opening the app</string>
+    <string name="settings_autoplay_headset_title">Auto-play on headset / Bluetooth connect</string>
+    <string name="settings_autoplay_headset_summary">Automatically resume when wired headphones or Bluetooth audio connects</string>
+    <string name="settings_volume_skip_title">Long-press volume keys to skip</string>
+    <string name="settings_volume_skip_summary">While the app is open, hold Volume Up for next track and Volume Down for previous track</string>
+
+    <string name="action_share_song">Share audio file</string>
+    <string name="share_song_chooser">Share audio with</string>
+    <string name="share_song_failed">Unable to share this audio file</string>
+    <string name="action_rename_song">Rename audio file</string>
+    <string name="rename_song_title">Rename file</string>
+    <string name="rename_song_hint">New filename</string>
+    <string name="rename_song_ok">Renamed to %s</string>
+    <string name="rename_song_failed">Rename failed (file exists or storage permission required)</string>
+
 </resources>

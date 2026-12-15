@@ -52,6 +52,11 @@ public class ParametersStub implements Parameters {
         return false;
     }
 
+    @Override
+    public boolean getSaveFolderPos() {
+        return true;
+    }
+
     public int getSongPos() {
         return -1;
     }
@@ -77,6 +82,14 @@ public class ParametersStub implements Parameters {
         return Filter.FOLDER;
     }
     public void setFilter(Filter filter) {}
+
+    @Override
+    public SongSortOrder getSongSortOrder() {
+        return SongSortOrder.DEFAULT;
+    }
+
+    @Override
+    public void setSongSortOrder(SongSortOrder order) {}
 
     public RepeatMode getRepeatMode() {
         return RepeatMode.REPEAT_ALL;
@@ -128,6 +141,12 @@ public class ParametersStub implements Parameters {
     }
 
     public boolean getMediaButtonStartAppShake() { return true; }
+    @Override
+    public boolean getAutoPlayOnOpen() { return false; }
+    @Override
+    public boolean getAutoPlayOnHeadset() { return false; }
+    @Override
+    public boolean getVolumeKeySkip() { return false; }
 
     public boolean getVibrate() { return true; }
 

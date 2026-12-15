@@ -34,6 +34,7 @@ public class RowGroup extends Row {
     protected String name;
     protected boolean folded;
     protected boolean selected;
+    protected boolean pinned;
     private boolean overrideBackgroundColor;
     private int nbRowSong;
     private String path;
@@ -85,6 +86,9 @@ public class RowGroup extends Row {
     public void setSelected(boolean selected) { this.selected = selected; }
     public boolean isSelected() { return selected; }
 
+    public void setPinned(boolean pinned) { this.pinned = pinned; }
+    public boolean isPinned() { return pinned; }
+
     // get number of songs (excluding RowGroup) inside this group
     public int nbRowSong() { return nbRowSong; }
     public void incNbRowSong() { nbRowSong++; }
@@ -126,6 +130,9 @@ public class RowGroup extends Row {
 
     private void setText(TextView text) {
         String prefix = isFolded() ? "▸ " : "▾ ";
+        if (pinned) {
+            prefix += "★ ";
+        }
         text.setText(prefix + name);
 
         if (isFolded() && isSelected()) {

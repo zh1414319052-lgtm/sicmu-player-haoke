@@ -35,12 +35,14 @@ import android.widget.Toast;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Random;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import androidx.annotation.NonNull;
@@ -210,6 +212,65 @@ public class Rows {
         if (pos >= 0 && pos < rowsUnfolded.size() && rowsUnfolded.get(pos) == song) {
             setCurrPos(pos);
         }
+    }
+
+    public RowSong findSongById(long songId) {
+        if (songId <= 0) return null;
+        for (Row row : rowsUnfolded) {
+            if (row instanceof RowSong && ((RowSong) row).getID() == songId) {
+                return (RowSong) row;
+            }
+        }
+        return null;
+    }
+
+    public boolean selectSongById(long songId) {
+        RowSong song = findSongById(songId);
+        if (song != null) {
+            selectSong(song);
+            return true;
+        }
+        return false;
+    }
+
+    public ArrayList<RowSong> getAllSongs() {
+        ArrayList<RowSong> result = new ArrayList<>();
+        for (Row row : rowsUnfolded) {
+            if (row instanceof RowSong) {
+                result.add((RowSong) row);
+            }
+        }
+        return result;
+    }
+
+    public ArrayList<RowSong> getSongsInGroup(@NonNull RowGroup group) {
+        ArrayList<RowSong> result = new ArrayList<>();
+        int start = group.getGenuinePos() + 1;
+        for (int i = start; i < rowsUnfolded.size(); i++) {
+            Row child = rowsUnfolded.get(i);
+            if (child.getLevel() <= group.getLevel()) {
+                break;
+            }
+            if (child instanceof RowSong) {
+                result.add((RowSong) child);
+            }
+        }
+        return result;
+    }
+
+    public RowSong findFirstSongInFolder(String folderPath) {
+        String target = LibraryStateStore.normalizeFolderKey(folderPath);
+        if (target.isEmpty()) return null;
+        for (Row row : rowsUnfolded) {
+            if (row instanceof RowSong) {
+                RowSong song = (RowSong) row;
+                String songDir = LibraryStateStore.normalizeFolderKey(song.getParentFolderPath());
+                if (songDir.equals(target) || songDir.startsWith(target + "/")) {
+                    return song;
+                }
+            }
+        }
+        return null;
     }
 
     // get row from the visible array
@@ -830,7 +891,8 @@ public class Rows {
                 MediaStore.Audio.Media.TRACK,
                 MediaStore.Audio.Media.ALBUM_ID,
                 MediaStore.Audio.Media.YEAR,
-                MediaStore.Audio.Media.MIME_TYPE
+                MediaStore.Audio.Media.MIME_TYPE,
+                MediaStore.MediaColumns.DATE_MODIFIED
         };
 
         // Include recordings / podcasts / audiobooks when user enables Include All Audio (GitLab #142)
@@ -847,6 +909,10 @@ public class Rows {
                         ", " + MediaStore.Audio.Media.ALBUM +
                         ", " + MediaStore.Audio.Media.TRACK +
                         ", " + MediaStore.Audio.Media.TITLE;
+                break;
+            case RECENT_ADDED:
+            case RECENT_PLAYED:
+                sortOrder = MediaStore.MediaColumns.DATE_MODIFIED + " DESC";
                 break;
             default:
                 return;
@@ -870,6 +936,12 @@ public class Rows {
                 case TREE:
                     initByTree(musicCursor);
                     break;
+                case RECENT_ADDED:
+                    initByRecentAdded(musicCursor);
+                    break;
+                case RECENT_PLAYED:
+                    initByRecentPlayed(musicCursor);
+                    break;
                 default:
                     return;
             }
@@ -883,13 +955,17 @@ public class Rows {
             selectFirstSong();
         }
 
-        switch (params.getDefaultFold()) {
-            case 0:
-                initRowsFolded();
-                break;
-            default:
-                rows = (ArrayList<Row>) rowsUnfolded.clone();
-                break;
+        if (filter == Filter.RECENT_ADDED || filter == Filter.RECENT_PLAYED) {
+            rows = (ArrayList<Row>) rowsUnfolded.clone();
+        } else {
+            switch (params.getDefaultFold()) {
+                case 0:
+                    initRowsFolded();
+                    break;
+                default:
+                    rows = (ArrayList<Row>) rowsUnfolded.clone();
+                    break;
+            }
         }
 
         rebuildSearchResults();
@@ -951,6 +1027,7 @@ public class Rows {
             int albumIdCol = musicCursor.getColumnIndex(MediaStore.Audio.Media.ALBUM_ID);
             int yearCol = musicCursor.getColumnIndex(MediaStore.Audio.Media.YEAR);
             int mimeCol = musicCursor.getColumnIndex(MediaStore.Audio.Media.MIME_TYPE);
+            int dateModCol = musicCursor.getColumnIndex(MediaStore.MediaColumns.DATE_MODIFIED);
 
             RowGroup prevArtistGroup = null;
             RowGroup prevAlbumGroup = null;
@@ -968,6 +1045,7 @@ public class Rows {
                 long albumId = musicCursor.getLong(albumIdCol);
                 int year = musicCursor.getInt(yearCol);
                 String mime = musicCursor.getString(mimeCol);
+                long dateMod = readDateModifiedSec(musicCursor, dateModCol, path);
 
                 if (prevArtistGroup == null || artist.compareToIgnoreCase(prevArtistGroup.getName()) != 0) {
                     RowGroup artistGroup = new RowGroup(rowsUnfolded.size(), 0, artist,
@@ -986,7 +1064,7 @@ public class Rows {
                 }
 
                 RowSong rowSong = new RowSong(database.getSongDAO(), rowsUnfolded.size(), 2, id, title, artist, album,
-                        durationMs, track, path, albumId, year, mime, params);
+                        durationMs, track, path, albumId, year, mime, dateMod, params);
                 rowSong.setParent(prevAlbumGroup);
 
                 if (id == savedID)
@@ -1015,6 +1093,7 @@ public class Rows {
             int albumIdCol = musicCursor.getColumnIndex(MediaStore.Audio.Media.ALBUM_ID);
             int yearCol = musicCursor.getColumnIndex(MediaStore.Audio.Media.YEAR);
             int mimeCol = musicCursor.getColumnIndex(MediaStore.Audio.Media.MIME_TYPE);
+            int dateModCol = musicCursor.getColumnIndex(MediaStore.MediaColumns.DATE_MODIFIED);
 
             do {
                 String path = getDefaultStrIfNull(musicCursor.getString(pathCol));
@@ -1030,14 +1109,17 @@ public class Rows {
                 long albumId = musicCursor.getLong(albumIdCol);
                 int year = musicCursor.getInt(yearCol);
                 String mime = musicCursor.getString(mimeCol);
+                long dateMod = readDateModifiedSec(musicCursor, dateModCol, path);
 
                 RowSong rowSong = new RowSong(database.getSongDAO(), -1, 2, id, title, artist, album,
-                        durationMs, track, path, albumId, year, mime, params);
+                        durationMs, track, path, albumId, year, mime, dateMod, params);
                 rowsUnfolded.add(rowSong);
             } while (musicCursor.moveToNext());
         }
 
-        Collections.sort(rowsUnfolded, new PathRowComparator(params.getShowFilename()));
+        Set<String> pinnedFolders = LibraryStateStore.getPinnedFolders(context);
+        Collections.sort(rowsUnfolded, new PathRowComparator(
+                params.getShowFilename(), params.getSongSortOrder(), pinnedFolders));
 
         RowGroup prevFolderGroup = null;
         RowGroup prevArtistGroup = null;
@@ -1049,6 +1131,9 @@ public class Rows {
             if (prevFolderGroup == null || curFolder.compareToIgnoreCase(prevFolderGroup.getName()) != 0) {
                 RowGroup folderGroup = new RowGroup(idx, 0, curFolder,
                         rowSong.getPath(), Typeface.BOLD, false, params);
+                if (pinnedFolders.contains(LibraryStateStore.normalizeFolderKey(folderGroup.getPath()))) {
+                    folderGroup.setPinned(true);
+                }
                 rowsUnfolded.add(idx, folderGroup);
                 idx++;
                 prevFolderGroup = folderGroup;
@@ -1092,6 +1177,7 @@ public class Rows {
             int albumIdCol = musicCursor.getColumnIndex(MediaStore.Audio.Media.ALBUM_ID);
             int yearCol = musicCursor.getColumnIndex(MediaStore.Audio.Media.YEAR);
             int mimeCol = musicCursor.getColumnIndex(MediaStore.Audio.Media.MIME_TYPE);
+            int dateModCol = musicCursor.getColumnIndex(MediaStore.MediaColumns.DATE_MODIFIED);
 
             do {
                 String path = getDefaultStrIfNull(musicCursor.getString(pathCol));
@@ -1107,14 +1193,17 @@ public class Rows {
                 long albumId = musicCursor.getLong(albumIdCol);
                 int year = musicCursor.getInt(yearCol);
                 String mime = musicCursor.getString(mimeCol);
+                long dateMod = readDateModifiedSec(musicCursor, dateModCol, path);
 
                 RowSong rowSong = new RowSong(database.getSongDAO(), -1, 2, id, title, artist, album, durationMs,
-                        track, path, albumId, year, mime, params);
+                        track, path, albumId, year, mime, dateMod, params);
                 rowsUnfolded.add(rowSong);
             } while (musicCursor.moveToNext());
         }
 
-        TreeRowComparator treeRowComparator = new TreeRowComparator(params.getShowFilename());
+        Set<String> pinnedFolders = LibraryStateStore.getPinnedFolders(context);
+        TreeRowComparator treeRowComparator = new TreeRowComparator(
+                params.getShowFilename(), params.getSongSortOrder(), pinnedFolders);
         Collections.sort(rowsUnfolded, treeRowComparator);
 
         ArrayList<RowGroup> prevGroups = new ArrayList<>();
@@ -1142,6 +1231,9 @@ public class Rows {
 
                 RowGroup aGroup = new RowGroup(idx, level, folders.get(level),
                         groupPath, Typeface.BOLD, false, params);
+                if (pinnedFolders.contains(LibraryStateStore.normalizeFolderKey(aGroup.getPath()))) {
+                    aGroup.setPinned(true);
+                }
                 aGroup.setParent(parentGroup);
                 parentGroup = aGroup;
                 rowsUnfolded.add(idx, aGroup);
@@ -1166,6 +1258,98 @@ public class Rows {
         }
 
         setGroupSelectedState(currPos, true);
+    }
+
+    private void initByRecentAdded(Cursor musicCursor) {
+        RowGroup.rowType = Filter.RECENT_ADDED;
+        ArrayList<RowSong> collected = readAllSongsFromCursor(musicCursor);
+        Collections.sort(collected, new Comparator<RowSong>() {
+            @Override
+            public int compare(RowSong a, RowSong b) {
+                return Long.compare(b.getDateModifiedSec(), a.getDateModifiedSec());
+            }
+        });
+        int limit = Math.min(100, collected.size());
+        for (int i = 0; i < limit; i++) {
+            RowSong s = collected.get(i);
+            s.setLevel(0);
+            s.setGenuinePos(i);
+            if (s.getID() == savedID) {
+                currPos = i;
+            }
+            rowsUnfolded.add(s);
+        }
+    }
+
+    private void initByRecentPlayed(Cursor musicCursor) {
+        RowGroup.rowType = Filter.RECENT_PLAYED;
+        ArrayList<RowSong> collected = readAllSongsFromCursor(musicCursor);
+        HashMap<Long, RowSong> byId = new HashMap<>();
+        for (RowSong s : collected) {
+            byId.put(s.getID(), s);
+        }
+        List<Long> history = LibraryStateStore.getRecentPlayedIds(context);
+        int idx = 0;
+        for (Long id : history) {
+            RowSong s = byId.get(id);
+            if (s != null) {
+                s.setLevel(0);
+                s.setGenuinePos(idx);
+                if (s.getID() == savedID) {
+                    currPos = idx;
+                }
+                rowsUnfolded.add(s);
+                idx++;
+            }
+        }
+    }
+
+    private ArrayList<RowSong> readAllSongsFromCursor(Cursor musicCursor) {
+        ArrayList<RowSong> list = new ArrayList<>();
+        if (musicCursor == null || !musicCursor.moveToFirst()) {
+            return list;
+        }
+        int titleCol = musicCursor.getColumnIndex(MediaStore.Audio.Media.TITLE);
+        int idCol = musicCursor.getColumnIndex(MediaStore.Audio.Media._ID);
+        int artistCol = musicCursor.getColumnIndex(MediaStore.Audio.Media.ARTIST);
+        int albumCol = musicCursor.getColumnIndex(MediaStore.Audio.Media.ALBUM);
+        int durationCol = musicCursor.getColumnIndex(MediaStore.Audio.Media.DURATION);
+        int pathCol = musicCursor.getColumnIndex(MediaStore.MediaColumns.DATA);
+        int trackCol = musicCursor.getColumnIndex(MediaStore.Audio.Media.TRACK);
+        int albumIdCol = musicCursor.getColumnIndex(MediaStore.Audio.Media.ALBUM_ID);
+        int yearCol = musicCursor.getColumnIndex(MediaStore.Audio.Media.YEAR);
+        int mimeCol = musicCursor.getColumnIndex(MediaStore.Audio.Media.MIME_TYPE);
+        int dateModCol = musicCursor.getColumnIndex(MediaStore.MediaColumns.DATE_MODIFIED);
+
+        do {
+            String path = getDefaultStrIfNull(musicCursor.getString(pathCol));
+            if (!shouldIncludePath(path)) {
+                continue;
+            }
+            long id = musicCursor.getLong(idCol);
+            String title = getDefaultStrIfNull(musicCursor.getString(titleCol));
+            String artist = getDefaultStrIfNull(musicCursor.getString(artistCol));
+            String album = getDefaultStrIfNull(musicCursor.getString(albumCol));
+            long durationMs = musicCursor.getLong(durationCol);
+            int track = getTrackNumber(musicCursor.getString(trackCol), path);
+            long albumId = musicCursor.getLong(albumIdCol);
+            int year = musicCursor.getInt(yearCol);
+            String mime = musicCursor.getString(mimeCol);
+            long dateMod = readDateModifiedSec(musicCursor, dateModCol, path);
+
+            list.add(new RowSong(database.getSongDAO(), -1, 0, id, title, artist, album,
+                    durationMs, track, path, albumId, year, mime, dateMod, params));
+        } while (musicCursor.moveToNext());
+        return list;
+    }
+
+    private long readDateModifiedSec(Cursor cursor, int dateModCol, String path) {
+        long val = dateModCol >= 0 ? cursor.getLong(dateModCol) : 0L;
+        if (val <= 0 && path != null && !defaultStr.equals(path)) {
+            long lastMod = new File(path).lastModified();
+            if (lastMod > 0) val = lastMod / 1000L;
+        }
+        return val;
     }
 
     private String getDefaultStrIfNull(String str) { return str != null ? str : defaultStr; }
@@ -1201,6 +1385,26 @@ public class Rows {
             reinit();
             params.setFilter(filter);
         }
+    }
+
+    public SongSortOrder getSongSortOrder() {
+        return params.getSongSortOrder();
+    }
+
+    public void setSongSortOrder(SongSortOrder order) {
+        if (order == null) return;
+        if (params.getSongSortOrder() != order) {
+            params.setSongSortOrder(order);
+            reinit();
+        }
+    }
+
+    public boolean renameSongFile(@NonNull RowSong song, String newName) {
+        boolean ok = song.renameFile(context, newName);
+        if (ok) {
+            reinit();
+        }
+        return ok;
     }
 
     public void reinit() {

@@ -20,6 +20,7 @@
 package souch.smp;
 
 import android.content.ContentUris;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.res.Resources;
 import android.database.Cursor;
@@ -27,6 +28,7 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Typeface;
 import android.media.MediaMetadataRetriever;
+import android.media.MediaScannerConnection;
 import android.media.ThumbnailUtils;
 import android.net.Uri;
 import android.os.Build;
@@ -66,6 +68,7 @@ public class RowSong extends Row {
     private String path;
     private String filename;
     private String folder;
+    private long dateModifiedSec;
 
     private SongDAO songDAO;
     private Parameters params;
@@ -81,6 +84,13 @@ public class RowSong extends Row {
 
     public RowSong(SongDAO songDAO, int pos, int level, long songID, String songTitle, String songArtist, String songAlbum,
                    long durationMs, int songTrack, String songPath, long albumId, int year, String mime, Parameters params) {
+        this(songDAO, pos, level, songID, songTitle, songArtist, songAlbum, durationMs, songTrack, songPath,
+                albumId, year, mime, 0L, params);
+    }
+
+    public RowSong(SongDAO songDAO, int pos, int level, long songID, String songTitle, String songArtist, String songAlbum,
+                   long durationMs, int songTrack, String songPath, long albumId, int year, String mime,
+                   long dateModifiedSec, Parameters params) {
         super(pos, level, Typeface.NORMAL);
         this.songDAO = songDAO;
         id = songID;
@@ -95,6 +105,7 @@ public class RowSong extends Row {
         this.albumId = albumId;
         this.year = year;
         this.mime = mime;
+        this.dateModifiedSec = dateModifiedSec;
         folder = songPath != null ? Path.getFolder(songPath) : ".";
         this.params = params;
     }
@@ -109,6 +120,12 @@ public class RowSong extends Row {
     public int getTrack() { return track; }
     public String getPath() { return path; }
     public String getFolder() { return folder; }
+    public String getParentFolderPath() {
+        if (path == null || path.isEmpty()) return "";
+        String parent = new File(path).getParent();
+        return parent != null ? parent : "";
+    }
+    public long getDateModifiedSec() { return dateModifiedSec; }
     public long getAlbumId() { return albumId; }
     public String getFilename() { return filename; }
 
@@ -120,10 +137,12 @@ public class RowSong extends Row {
         MusicService srv = main != null ? main.getMusicSrv() : null;
         Rows rows = srv != null ? srv.getRows() : null;
         boolean isSearching = rows != null && rows.isSearching();
+        boolean isFlatHistory = rows != null && (rows.getFilter() == Filter.RECENT_ADDED || rows.getFilter() == Filter.RECENT_PLAYED);
+        boolean showSubtitleMode = isSearching || isFlatHistory;
         boolean isCurrent = rows != null && this == rows.getCurrSong();
 
         Resources res = holder.layout.getResources();
-        if (isSearching) {
+        if (showSubtitleMode) {
             int padH = convertDpToPixels(12, res);
             int padV = convertDpToPixels(8, res);
             holder.layout.setPadding(padH, padV, padH, padV);
@@ -141,7 +160,7 @@ public class RowSong extends Row {
 
         setText(holder.text, isCurrent);
         if (holder.subtitle != null) {
-            if (isSearching) {
+            if (showSubtitleMode) {
                 StringBuilder sub = new StringBuilder();
                 if (artist != null && !artist.isEmpty() && !Rows.defaultStr.equals(artist) && !"<unknown>".equalsIgnoreCase(artist)) {
                     sub.append(artist);
@@ -279,6 +298,61 @@ public class RowSong extends Row {
             } catch (Exception e) {
                 Log.w("RowSong", "ContentResolver delete failed: " + e.getMessage());
             }
+        }
+        return false;
+    }
+
+    public boolean renameFile(Context context, String rawNewName) {
+        if (context == null || path == null || rawNewName == null) return false;
+        String cleanName = rawNewName.trim().replace('/', '_').replace('\\', '_');
+        if (cleanName.isEmpty() || ".".equals(cleanName) || "..".equals(cleanName)) return false;
+
+        File oldFile = new File(path);
+        File parentDir = oldFile.getParentFile();
+        if (parentDir == null || !oldFile.exists()) return false;
+
+        // Preserve original file extension if user omitted it
+        String oldName = oldFile.getName();
+        int oldDot = oldName.lastIndexOf('.');
+        if (oldDot > 0 && cleanName.indexOf('.') < 0) {
+            cleanName = cleanName + oldName.substring(oldDot);
+        }
+
+        File newFile = new File(parentDir, cleanName);
+        if (newFile.getAbsolutePath().equals(oldFile.getAbsolutePath())) return true;
+        if (newFile.exists()) return false;
+
+        boolean renamed = false;
+        if (oldFile.renameTo(newFile)) {
+            renamed = true;
+            try {
+                MediaScannerConnection.scanFile(
+                        context.getApplicationContext(),
+                        new String[]{oldFile.getAbsolutePath(), newFile.getAbsolutePath()},
+                        null, null);
+            } catch (Exception ignored) {
+            }
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            try {
+                ContentValues cv = new ContentValues();
+                cv.put(MediaStore.MediaColumns.DISPLAY_NAME, cleanName);
+                int updated = context.getContentResolver().update(getExternalContentUri(), cv, null, null);
+                renamed = updated > 0;
+            } catch (Exception e) {
+                Log.w("RowSong", "MediaStore rename failed: " + e.getMessage());
+            }
+        }
+
+        if (renamed) {
+            this.path = newFile.getAbsolutePath();
+            this.filename = cleanName;
+            this.folder = Path.getFolder(this.path);
+            int dot = cleanName.lastIndexOf('.');
+            if (this.title == null || this.title.isEmpty() || this.title.equals(oldName)
+                    || (oldDot > 0 && this.title.equals(oldName.substring(0, oldDot)))) {
+                this.title = dot > 0 ? cleanName.substring(0, dot) : cleanName;
+            }
+            return true;
         }
         return false;
     }

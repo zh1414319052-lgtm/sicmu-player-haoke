@@ -165,6 +165,7 @@ public class SettingsPreferenceFragment extends PreferenceFragment
         }
 
         setFoldSummary();
+        setSongSortOrderSummary();
         setThemeSummary();
         setUninitializedDefaultRatingSummary();
 
@@ -239,7 +240,11 @@ public class SettingsPreferenceFragment extends PreferenceFragment
             }
         } else if (key.equals(PrefKeys.ROOT_FOLDERS_FILTER.name())
                 || key.equals(PrefKeys.INCLUDE_ALL_AUDIO.name())
-                || key.equals(PrefKeys.SHOW_FILENAME.name())) {
+                || key.equals(PrefKeys.SHOW_FILENAME.name())
+                || key.equals(PrefKeys.SONG_SORT_ORDER.name())) {
+            if (key.equals(PrefKeys.SONG_SORT_ORDER.name())) {
+                setSongSortOrderSummary();
+            }
             if (serviceBound && musicSrv != null) {
                 musicSrv.getRows().reinit();
                 musicSrv.setChanged();
@@ -294,6 +299,17 @@ public class SettingsPreferenceFragment extends PreferenceFragment
         String[] foldEntries = getResources().getStringArray(R.array.settings_fold_entries);
         if (idx >= foldEntries.length) idx = foldEntries.length - 1;
         if (idx >= 0) prefFold.setSummary(foldEntries[idx]);
+    }
+
+    private void setSongSortOrderSummary() {
+        SongSortOrder order = params.getSongSortOrder();
+        ListPreference pref = (ListPreference) findPreference(PrefKeys.SONG_SORT_ORDER.name());
+        if (pref == null) return;
+        String[] entries = getResources().getStringArray(R.array.song_sort_order_entries);
+        int idx = order.ordinal();
+        if (idx >= 0 && idx < entries.length) {
+            pref.setSummary(entries[idx]);
+        }
     }
 
     private void setUninitializedDefaultRatingSummary() {

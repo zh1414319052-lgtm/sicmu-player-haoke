@@ -24,6 +24,8 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.bluetooth.BluetoothA2dp;
+import android.bluetooth.BluetoothProfile;
 import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.Context;
@@ -74,6 +76,13 @@ public class MusicService extends Service implements
     public static final String PAUSE_ACTION       = BuildConfig.APPLICATION_ID + ".musicservicecommand.pause";
     public static final String PREVIOUS_ACTION    = BuildConfig.APPLICATION_ID + ".musicservicecommand.previous";
     public static final String NEXT_ACTION        = BuildConfig.APPLICATION_ID + ".musicservicecommand.next";
+    public static final String EXTRA_FROM_WIDGET_FG = "from_widget_fg";
+
+    public static final int SLEEP_OFF = 0;
+    public static final int SLEEP_TIMED = 1;
+    public static final int SLEEP_END_OF_TRACK = 2;
+    public static final int SLEEP_END_OF_FOLDER = 3;
+    private static final long SLEEP_FADE_DURATION_MS = 12_000L;
 
     public static final float MIN_PLAYBACK_SPEED = 0.5f;
     public static final float MAX_PLAYBACK_SPEED = 2.5f;
@@ -87,6 +96,14 @@ public class MusicService extends Service implements
     public static final String MediaSessionTag = "SMP_MediaSessionTag";
 
     private Rows rows;
+    private final PlayQueueManager playQueue = new PlayQueueManager();
+    private AudioEffectsController audioEffects;
+    private RowSong activePlayingSong = null;
+
+    // Pending seek from per-folder resume
+    private long pendingSeekSongId = -1L;
+    private int pendingSeekPosMs = 0;
+    private boolean headsetReceiverRegistered = false;
 
     // Saved playback position restoration state (GitLab #137)
     private int savedSongPos;
@@ -249,8 +266,70 @@ public class MusicService extends Service implements
                             if (foreground && bitmap != null) {
                                 startNotificationWithBitmap(latest, bitmap);
                             }
+                            updateWidgets(bitmap);
                         }
                     }));
+        }
+    }
+
+    private void updateWidgets(Bitmap coverOverride) {
+        try {
+            RowSong curr = rows != null ? rows.getCurrSong() : null;
+            Bitmap bmp = coverOverride != null ? coverOverride : (curr != null ? curr.getCachedAlbumBmp() : null);
+            SicMuWidgetProvider.updateAllWidgets(this, curr, playingLaunched(), bmp);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void initHeadsetConnectReceiver() {
+        if (headsetReceiverRegistered) return;
+        try {
+            IntentFilter filter = new IntentFilter();
+            filter.addAction(Intent.ACTION_HEADSET_PLUG);
+            filter.addAction(BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED);
+            ContextCompat.registerReceiver(this, headsetConnectReceiver, filter, ContextCompat.RECEIVER_EXPORTED);
+            headsetReceiverRegistered = true;
+        } catch (Throwable t) {
+            Log.w("MusicService", "Headset connect receiver unavailable: " + t.getMessage());
+        }
+    }
+
+    private void unregisterHeadsetConnectReceiver() {
+        if (headsetReceiverRegistered) {
+            try {
+                unregisterReceiver(headsetConnectReceiver);
+            } catch (IllegalArgumentException ignored) {
+            }
+            headsetReceiverRegistered = false;
+        }
+    }
+
+    private final BroadcastReceiver headsetConnectReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (intent == null || params == null || !params.getAutoPlayOnHeadset()) return;
+            String action = intent.getAction();
+            boolean connected = false;
+            if (Intent.ACTION_HEADSET_PLUG.equals(action)) {
+                if (isInitialStickyBroadcast()) return;
+                connected = intent.getIntExtra("state", 0) == 1;
+            } else if (BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED.equals(action)) {
+                int btState = intent.getIntExtra(BluetoothProfile.EXTRA_STATE, -1);
+                connected = btState == BluetoothProfile.STATE_CONNECTED;
+            }
+            if (connected && !playingLaunched() && rows != null && rows.getCurrSong() != null) {
+                handleCommand(CMDPLAY);
+            }
+        }
+    };
+
+    public PlayQueueManager getPlayQueue() { return playQueue; }
+    public AudioEffectsController getAudioEffects() { return audioEffects; }
+    public int getAudioSessionId() {
+        try {
+            return player != null ? player.getAudioSessionId() : 0;
+        } catch (Exception e) {
+            return 0;
         }
     }
 
@@ -312,6 +391,7 @@ public class MusicService extends Service implements
         hasAudioFocus = false;
 
         params = new ParametersImpl(this);
+        audioEffects = new AudioEffectsController(this);
         database = new Database(getApplicationContext());
         database.cleanupSongsDB();
         rows = new Rows(getApplicationContext(), getContentResolver(), params, getResources(), database);
@@ -323,6 +403,7 @@ public class MusicService extends Service implements
 
         synchronizeFailedRatings();
         restore();
+        initHeadsetConnectReceiver();
 
         remoteControlResponder = new ComponentName(getPackageName(), MediaButtonIntentReceiver.class.getName());
         audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
@@ -362,6 +443,7 @@ public class MusicService extends Service implements
         save();
         rows.save();
         stopSleepTimer();
+        unregisterHeadsetConnectReceiver();
         releaseAudio();
 
         if (!params.getMediaButtonStartAppShake() && audioManager != null && remoteControlResponder != null) {
@@ -376,7 +458,7 @@ public class MusicService extends Service implements
     }
 
     public void saveCurrentPlaybackPosition() {
-        if (!params.getSaveSongPos() || player == null) {
+        if (player == null) {
             return;
         }
         int curState = state.getState();
@@ -384,12 +466,28 @@ public class MusicService extends Service implements
             try {
                 int pos = player.getCurrentPosition();
                 int dur = player.getDuration();
-                RowSong curr = rows != null ? rows.getCurrSong() : null;
+                RowSong curr = activePlayingSong != null ? activePlayingSong : (rows != null ? rows.getCurrSong() : null);
                 if (pos > 0 && dur > 0) {
-                    params.setSongPos(pos);
-                    params.setSongPosId(dur);
-                    params.setSongPosSongId(curr != null ? curr.getID() : -1L);
+                    if (params.getSaveSongPos()) {
+                        params.setSongPos(pos);
+                        params.setSongPosId(dur);
+                        params.setSongPosSongId(curr != null ? curr.getID() : -1L);
+                    }
+                    if (params.getSaveFolderPos() && curr != null) {
+                        int savePos = (dur > 5000 && pos >= dur - 2000) ? 0 : pos;
+                        LibraryStateStore.saveFolderCheckpoint(this, curr.getParentFolderPath(), curr.getID(), savePos);
+                    }
                 }
+            } catch (IllegalStateException ignored) {
+            }
+        }
+    }
+
+    private void setPlayerVolume(float vol) {
+        if (player != null) {
+            try {
+                float clamped = Math.max(0f, Math.min(1f, vol));
+                player.setVolume(clamped, clamped);
             } catch (IllegalStateException ignored) {
             }
         }
@@ -427,6 +525,9 @@ public class MusicService extends Service implements
             player.setOnCompletionListener(this);
             player.setOnErrorListener(this);
             player.setOnSeekCompleteListener(this);
+            if (audioEffects != null) {
+                audioEffects.attachToSession(player.getAudioSessionId());
+            }
 
             if (wakeLock != null && !wakeLock.isHeld()) {
                 wakeLock.acquire(12 * 60 * 60 * 1000L); // 12h safety cap
@@ -453,6 +554,9 @@ public class MusicService extends Service implements
             scrobble.send(Scrobble.SCROBBLE_COMPLETE);
         }
 
+        if (audioEffects != null) {
+            audioEffects.release();
+        }
         if (player != null) {
             try {
                 if (player.isPlaying()) {
@@ -466,6 +570,7 @@ public class MusicService extends Service implements
             }
             player = null;
         }
+        activePlayingSong = null;
         if (wakeLock != null && wakeLock.isHeld()) {
             try {
                 wakeLock.release();
@@ -494,10 +599,27 @@ public class MusicService extends Service implements
         }
 
         unregisterNoisyReceiver();
+        updateWidgets(null);
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        boolean fromWidgetFg = intent != null && intent.getBooleanExtra(EXTRA_FROM_WIDGET_FG, false);
+        if (fromWidgetFg && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !foreground) {
+            if (rows != null && rows.getCurrSong() != null) {
+                startNotification();
+            } else {
+                NotificationCompat.Builder b = new NotificationCompat.Builder(this, channel_id)
+                        .setContentTitle(getString(R.string.app_name))
+                        .setSmallIcon(R.drawable.ic_stat_music_note);
+                try {
+                    startForeground(NOTIFICATION_ID, b.build());
+                    foreground = true;
+                } catch (Exception ignored) {
+                }
+            }
+        }
+
         handleCommand(intent);
         if (mediaSession != null && intent != null) {
             MediaButtonReceiver.handleIntent(mediaSession, intent);
@@ -505,6 +627,9 @@ public class MusicService extends Service implements
 
         if (!mainIsVisible && !foreground && changed && playingLaunched()) {
             startNotification();
+        }
+        if (fromWidgetFg && !playingLaunched() && foreground) {
+            stopNotification();
         }
 
         return START_NOT_STICKY;
@@ -616,10 +741,42 @@ public class MusicService extends Service implements
         updateMediaPlaybackState();
     }
 
+    public void playSongAtPosition(RowSong song, int posMs) {
+        if (song == null || rows == null) return;
+        saveCurrentPlaybackPosition();
+        rows.selectSong(song);
+        pendingSeekSongId = song.getID();
+        pendingSeekPosMs = Math.max(0, posMs);
+        playSong();
+    }
+
+    public boolean resumeFolderFromCheckpoint(String folderPath) {
+        if (rows == null || folderPath == null || folderPath.isEmpty()) return false;
+        LibraryStateStore.FolderCheckpoint cp = LibraryStateStore.getFolderCheckpoint(this, folderPath);
+        if (cp != null) {
+            RowSong saved = rows.findSongById(cp.songId);
+            if (saved != null) {
+                playSongAtPosition(saved, cp.positionMs);
+                return true;
+            }
+        }
+        RowSong first = rows.findFirstSongInFolder(folderPath);
+        if (first != null) {
+            playSongAtPosition(first, 0);
+            return true;
+        }
+        return false;
+    }
+
     public void playSong() {
         RowSong rowSong = rows.getCurrSong();
         if (rowSong == null)
             return;
+
+        if (activePlayingSong != null && activePlayingSong.getID() != rowSong.getID()) {
+            saveCurrentPlaybackPosition();
+        }
+        activePlayingSong = rowSong;
 
         rows.save();
         startSensor();
@@ -627,6 +784,7 @@ public class MusicService extends Service implements
 
         MediaPlayer mp = getPlayer();
         mp.reset();
+        setPlayerVolume(1.0f);
         state.setState(PlayerState.Idle);
 
         try {
@@ -655,6 +813,7 @@ public class MusicService extends Service implements
         updateMediaSessionMetadata();
         if (foreground)
             startNotification();
+        updateWidgets(null);
 
         synchronizeFailedRatings();
     }
@@ -673,6 +832,22 @@ public class MusicService extends Service implements
 
         synchronizeFailedRatings();
 
+        if (sleepMode == SLEEP_END_OF_TRACK ||
+                (sleepMode == SLEEP_END_OF_FOLDER && rows.currPosIsLastSongInGroup())) {
+            if (params.getSaveFolderPos() && activePlayingSong != null) {
+                LibraryStateStore.saveFolderCheckpoint(this, activePlayingSong.getParentFolderPath(),
+                        activePlayingSong.getID(), 0);
+            }
+            stopSleepTimer();
+            state.setState(PlayerState.Stopped);
+            setChanged();
+            updateMediaPlaybackState();
+            if (foreground)
+                startNotification();
+            updateWidgets(null);
+            return;
+        }
+
         if (rows.getRepeatMode() == RepeatMode.REPEAT_ONE) {
             playSame();
         } else if (rows.getRepeatMode() == RepeatMode.STOP_AT_END_OF_TRACK ||
@@ -682,6 +857,7 @@ public class MusicService extends Service implements
             updateMediaPlaybackState();
             if (foreground)
                 startNotification();
+            updateWidgets(null);
         } else {
             playNext();
         }
@@ -705,10 +881,18 @@ public class MusicService extends Service implements
     public void onPrepared(MediaPlayer mp) {
         RowSong currSong = rows.getCurrSong();
         int mpDuration = mp.getDuration();
-        boolean songMatches = (savedSongPosSongId > 0 && currSong != null && savedSongPosSongId == currSong.getID())
-                || (savedSongPosSongId <= 0 && savedSongPosId > 0 && Math.abs(savedSongPosId - mpDuration) < 2000);
-        if (savedSongPos > 0 && songMatches && mpDuration > 0 && savedSongPos < mpDuration) {
-            mp.seekTo(savedSongPos);
+        if (pendingSeekSongId > 0 && currSong != null && pendingSeekSongId == currSong.getID()) {
+            if (pendingSeekPosMs > 0 && mpDuration > 0 && pendingSeekPosMs < mpDuration) {
+                mp.seekTo(pendingSeekPosMs);
+            }
+            pendingSeekSongId = -1L;
+            pendingSeekPosMs = 0;
+        } else {
+            boolean songMatches = (savedSongPosSongId > 0 && currSong != null && savedSongPosSongId == currSong.getID())
+                    || (savedSongPosSongId <= 0 && savedSongPosId > 0 && Math.abs(savedSongPosId - mpDuration) < 2000);
+            if (savedSongPos > 0 && songMatches && mpDuration > 0 && savedSongPos < mpDuration) {
+                mp.seekTo(savedSongPos);
+            }
         }
         params.setSongPos(0);
         params.setSongPosId(0);
@@ -717,18 +901,27 @@ public class MusicService extends Service implements
         savedSongPosId = 0;
         savedSongPosSongId = -1L;
 
+        if (audioEffects != null) {
+            audioEffects.attachToSession(mp.getAudioSessionId());
+        }
+        setPlayerVolume(1.0f);
+
         // Start first, then apply non-1.0 playback speed safely (avoids Android 15/16 MP3 codec error)
         mp.start();
         if (Math.abs(playbackSpeed - 1.0f) > 0.01f) {
             applyPlaybackSpeed(playbackSpeed);
         }
         state.setState(PlayerState.Started);
+        if (currSong != null) {
+            LibraryStateStore.recordPlayedSong(this, currSong.getID());
+        }
         setChanged();
 
         updateMediaPlaybackState();
         updateMediaSessionMetadata();
         if (foreground)
             startNotification();
+        updateWidgets(null);
 
         scrobble.send(Scrobble.SCROBBLE_COMPLETE);
         scrobble.send(Scrobble.SCROBBLE_START);
@@ -850,6 +1043,7 @@ public class MusicService extends Service implements
     public void start() {
         MediaPlayer mp = getPlayer();
         try {
+            setPlayerVolume(1.0f);
             // Start BEFORE applying non-1.0 speed so Android 15/16 MP3 resume works cleanly (GitLab #145)
             mp.start();
             if (Math.abs(playbackSpeed - 1.0f) > 0.01f) {
@@ -869,6 +1063,7 @@ public class MusicService extends Service implements
         updateMediaSessionMetadata();
         if (foreground)
             startNotification();
+        updateWidgets(null);
     }
 
     public void pause() {
@@ -892,6 +1087,7 @@ public class MusicService extends Service implements
         updateMediaSessionMetadata();
         if (foreground)
             startNotification();
+        updateWidgets(null);
     }
 
     public void playPrev() {
@@ -903,6 +1099,16 @@ public class MusicService extends Service implements
     }
 
     public void playNext() {
+        // Consume Play Next / Up Next queue first
+        Long queuedId = playQueue.pollNextSongId();
+        while (queuedId != null) {
+            if (rows.selectSongById(queuedId)) {
+                playSong();
+                return;
+            }
+            queuedId = playQueue.pollNextSongId();
+        }
+
         if (params.getShuffle())
             rows.moveToRandomSong();
         else
@@ -1195,9 +1401,31 @@ public class MusicService extends Service implements
 
     private Timer sleepTimer = null;
     private long sleepTimerScheduleMs = 0;
+    private int sleepMode = SLEEP_OFF;
 
     public long getSleepTimerScheduleMs() {
         return sleepTimerScheduleMs;
+    }
+
+    public int getSleepMode() {
+        return sleepMode;
+    }
+
+    public long getSleepRemainingMs() {
+        if (sleepMode != SLEEP_TIMED || sleepTimerScheduleMs <= 0) return 0L;
+        return Math.max(0L, sleepTimerScheduleMs - System.currentTimeMillis());
+    }
+
+    public void startSleepEndOfTrack() {
+        stopSleepTimer();
+        sleepMode = SLEEP_END_OF_TRACK;
+        setChanged();
+    }
+
+    public void startSleepEndOfFolder() {
+        stopSleepTimer();
+        sleepMode = SLEEP_END_OF_FOLDER;
+        setChanged();
     }
 
     public void startSleepTimer(int delayMinutes) {
@@ -1206,18 +1434,33 @@ public class MusicService extends Service implements
 
         stopSleepTimer();
         final long delayMillis = (long) delayMinutes * 60_000L;
+        sleepMode = SLEEP_TIMED;
         sleepTimerScheduleMs = System.currentTimeMillis() + delayMillis;
+        long fadeStartDelay = Math.max(0L, delayMillis - SLEEP_FADE_DURATION_MS);
+
         sleepTimer = new Timer();
-        sleepTimer.schedule(new TimerTask() {
+        sleepTimer.scheduleAtFixedRate(new TimerTask() {
             @Override
             public void run() {
                 mainHandler.post(() -> {
-                    pause();
-                    setChanged();
-                    stopSleepTimer();
+                    if (sleepMode != SLEEP_TIMED) {
+                        stopSleepTimer();
+                        return;
+                    }
+                    long remaining = sleepTimerScheduleMs - System.currentTimeMillis();
+                    if (remaining <= 0L) {
+                        pause();
+                        setPlayerVolume(1.0f);
+                        stopSleepTimer();
+                        setChanged();
+                    } else if (remaining <= SLEEP_FADE_DURATION_MS) {
+                        float ratio = Math.max(0.05f, (float) remaining / (float) SLEEP_FADE_DURATION_MS);
+                        setPlayerVolume(ratio);
+                    }
                 });
             }
-        }, delayMillis);
+        }, fadeStartDelay, 400L);
+        setChanged();
     }
 
     public void stopSleepTimer() {
@@ -1226,5 +1469,7 @@ public class MusicService extends Service implements
             sleepTimer = null;
         }
         sleepTimerScheduleMs = 0;
+        sleepMode = SLEEP_OFF;
+        setPlayerVolume(1.0f);
     }
 }

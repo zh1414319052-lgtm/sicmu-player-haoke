@@ -119,6 +119,13 @@
             android:summary="@string/settings_include_all_audio_summary"
             android:defaultValue="false" />
 
+        <ListPreference
+            android:key="SONG_SORT_ORDER"
+            android:title="@string/song_sort_order_title"
+            android:entryValues="@array/song_sort_order_values"
+            android:entries="@array/song_sort_order_entries"
+            android:defaultValue="0" />
+
         <CheckBoxPreference
             android:key="SHOW_FILENAME"
             android:title="@string/settings_show_filename"
@@ -268,6 +275,30 @@
             android:key="SAVE_SONG_POS"
             android:title="@string/settings_songpos_title"
             android:summary="@string/settings_songpos"
+            android:defaultValue="false" />
+
+        <CheckBoxPreference
+            android:key="SAVE_FOLDER_POS"
+            android:title="@string/settings_save_folder_pos_title"
+            android:summary="@string/settings_save_folder_pos_summary"
+            android:defaultValue="true" />
+
+        <CheckBoxPreference
+            android:key="AUTO_PLAY_ON_OPEN"
+            android:title="@string/settings_autoplay_open_title"
+            android:summary="@string/settings_autoplay_open_summary"
+            android:defaultValue="false" />
+
+        <CheckBoxPreference
+            android:key="AUTO_PLAY_ON_HEADSET"
+            android:title="@string/settings_autoplay_headset_title"
+            android:summary="@string/settings_autoplay_headset_summary"
+            android:defaultValue="false" />
+
+        <CheckBoxPreference
+            android:key="VOLUME_KEY_SKIP"
+            android:title="@string/settings_volume_skip_title"
+            android:summary="@string/settings_volume_skip_summary"
             android:defaultValue="false" />
 
         <CheckBoxPreference

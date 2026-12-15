@@ -21,6 +21,7 @@ package souch.smp;
 
 import android.Manifest;
 import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.DialogInterface;
@@ -28,8 +29,10 @@ import android.content.Intent;
 import android.content.ServiceConnection;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
+import android.graphics.Typeface;
 import android.graphics.drawable.AnimationDrawable;
 import android.media.AudioManager;
+import android.media.audiofx.AudioEffect;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -44,6 +47,7 @@ import android.text.Editable;
 import android.text.TextWatcher;
 import android.util.Log;
 import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
@@ -52,19 +56,24 @@ import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
+import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
+import android.widget.ScrollView;
 import android.widget.SeekBar;
+import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Timer;
 import java.util.TimerTask;
@@ -149,9 +158,47 @@ public class Main extends AppCompatActivity {
     private static final int AUDIO_PERMISSION_REQUEST_CODE = 3;
     private static final int ALL_FILES_PERMISSION_REQUEST_CODE = 1024;
     private static final int SETTINGS_ACTION = 1;
+    private static final int M3U_IMPORT_REQUEST_CODE = 1031;
+    private static final int M3U_EXPORT_REQUEST_CODE = 1032;
 
     private boolean hadAudioPermissionOnCreate = false;
     private Uri pendingExternalUri = null;
+    private boolean autoPlayOnOpenTriggered = false;
+
+    // Sleep timer badge & queue label
+    private TextView sleepBadge;
+    private TextView queueLabel;
+    private TextView chipOpenQueue;
+
+    // Offline LRC & Embedded Lyrics panel
+    private View detailsCoverContainer;
+    private View detailsLyricsContainer;
+    private TextView tabCoverBtn;
+    private TextView tabLyricsBtn;
+    private TextView lyricsHintText;
+    private TextView lyricsEmptyText;
+    private ListView lyricsListView;
+    private boolean showingLyricsTab = false;
+    private long loadedLyricsSongId = -1L;
+    private LyricsParser.LyricsDocument currentLyricsDoc = null;
+    private int activeLyricIndex = -1;
+    private LyricsAdapter lyricsAdapter;
+
+    // Pending M3U export list
+    private List<RowSong> pendingM3uExportSongs = null;
+
+    // Volume-key long-press skip state
+    private boolean volumeKeyLongTriggered = false;
+    private int activeVolumeKeyCode = 0;
+    private final Runnable volumeKeyLongPressRunnable = () -> {
+        volumeKeyLongTriggered = true;
+        vibrate();
+        if (activeVolumeKeyCode == KeyEvent.KEYCODE_VOLUME_UP) {
+            playNext(null);
+        } else if (activeVolumeKeyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
+            playPrev(null);
+        }
+    };
 
     @Override
     protected void attachBaseContext(Context newBase) {
@@ -201,11 +248,35 @@ public class Main extends AppCompatActivity {
         searchInput = findViewById(R.id.search_input);
         searchCountText = findViewById(R.id.search_count);
         searchClearButton = findViewById(R.id.search_clear_button);
+        sleepBadge = findViewById(R.id.sleep_badge);
+        queueLabel = findViewById(R.id.queue_label);
+        chipOpenQueue = findViewById(R.id.chip_open_queue);
         setupSearchInput();
 
         detailsLayout = findViewById(R.id.details_layout);
         detailsLayout.setVisibility(View.GONE);
         detailsToggledFollowAuto = true;
+        detailsCoverContainer = findViewById(R.id.details_cover_container);
+        detailsLyricsContainer = findViewById(R.id.details_lyrics_container);
+        tabCoverBtn = findViewById(R.id.tab_cover_btn);
+        tabLyricsBtn = findViewById(R.id.tab_lyrics_btn);
+        lyricsHintText = findViewById(R.id.lyrics_hint_text);
+        lyricsEmptyText = findViewById(R.id.lyrics_empty_text);
+        lyricsListView = findViewById(R.id.lyrics_list);
+        lyricsAdapter = new LyricsAdapter();
+        lyricsListView.setAdapter(lyricsAdapter);
+        lyricsListView.setOnItemClickListener((parent, view, position, id) -> {
+            if (!serviceBound || musicSrv == null || currentLyricsDoc == null || !currentLyricsDoc.synced) return;
+            if (position >= 0 && position < currentLyricsDoc.lines.size()) {
+                long targetMs = currentLyricsDoc.lines.get(position).timeMs;
+                if (targetMs >= 0) {
+                    vibrate();
+                    musicSrv.seekTo(targetMs);
+                    activeLyricIndex = position;
+                    lyricsAdapter.notifyDataSetChanged();
+                }
+            }
+        });
 
         final int repeatDelta = 260;
         ImageButton prevButton = findViewById(R.id.prev_button);
@@ -492,6 +563,38 @@ public class Main extends AppCompatActivity {
         super.onBackPressed();
     }
 
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (params != null && params.getVolumeKeySkip() && serviceBound && musicSrv != null) {
+            int code = event.getKeyCode();
+            if (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN) {
+                if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                    if (event.getRepeatCount() == 0) {
+                        volumeKeyLongTriggered = false;
+                        activeVolumeKeyCode = code;
+                        uiHandler.removeCallbacks(volumeKeyLongPressRunnable);
+                        uiHandler.postDelayed(volumeKeyLongPressRunnable, 420L);
+                    }
+                    return true;
+                } else if (event.getAction() == KeyEvent.ACTION_UP) {
+                    uiHandler.removeCallbacks(volumeKeyLongPressRunnable);
+                    if (!volumeKeyLongTriggered) {
+                        AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+                        if (am != null) {
+                            int dir = code == KeyEvent.KEYCODE_VOLUME_UP
+                                    ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER;
+                            am.adjustStreamVolume(AudioManager.STREAM_MUSIC, dir, AudioManager.FLAG_SHOW_UI);
+                        }
+                    }
+                    volumeKeyLongTriggered = false;
+                    activeVolumeKeyCode = 0;
+                    return true;
+                }
+            }
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
     private void startAndBindMusicService() {
         if (playIntent == null) {
             playIntent = new Intent(this, MusicService.class);
@@ -649,13 +752,20 @@ public class Main extends AppCompatActivity {
             }
         } else {
             if (rows.size() == 0) {
-                emptyStateTitle.setText(R.string.empty_library_title);
-                emptyStateSubtitle.setText(R.string.empty_library_subtitle);
-                emptyStateSubtitle.setVisibility(View.VISIBLE);
-                emptyStateActions.setVisibility(View.VISIBLE);
-                Button includeAllBtn = findViewById(R.id.empty_include_all_button);
-                if (includeAllBtn != null) {
-                    includeAllBtn.setVisibility(params.getIncludeAllAudio() ? View.GONE : View.VISIBLE);
+                if (rows.getFilter() == Filter.RECENT_PLAYED) {
+                    emptyStateTitle.setText(R.string.empty_recent_played_title);
+                    emptyStateSubtitle.setText(R.string.empty_recent_played_subtitle);
+                    emptyStateSubtitle.setVisibility(View.VISIBLE);
+                    emptyStateActions.setVisibility(View.GONE);
+                } else {
+                    emptyStateTitle.setText(R.string.empty_library_title);
+                    emptyStateSubtitle.setText(R.string.empty_library_subtitle);
+                    emptyStateSubtitle.setVisibility(View.VISIBLE);
+                    emptyStateActions.setVisibility(View.VISIBLE);
+                    Button includeAllBtn = findViewById(R.id.empty_include_all_button);
+                    if (includeAllBtn != null) {
+                        includeAllBtn.setVisibility(params.getIncludeAllAudio() ? View.GONE : View.VISIBLE);
+                    }
                 }
                 emptyStateLayout.setVisibility(View.VISIBLE);
             } else {
@@ -777,8 +887,13 @@ public class Main extends AppCompatActivity {
                 if (rows.setCurrPosFromUri(getApplicationContext(), uri)) {
                     playAlreadySelectedSong();
                 }
+            } else if (!autoPlayOnOpenTriggered && params.getAutoPlayOnOpen()
+                    && !musicSrv.playingLaunched() && rows.getCurrSong() != null) {
+                autoPlayOnOpenTriggered = true;
+                playAlreadySelectedSong();
             }
             setPlaybackSpeedText();
+            updateSleepAndQueueBadges();
         }
 
         @Override
@@ -896,6 +1011,36 @@ public class Main extends AppCompatActivity {
                 songAdt.notifyDataSetChanged();
             }
             updateEmptyAndWarningState();
+        } else if (requestCode == M3U_IMPORT_REQUEST_CODE && resultCode == RESULT_OK) {
+            if (data != null && data.getData() != null && serviceBound && musicSrv != null && rows != null) {
+                final Uri uri = data.getData();
+                new Thread(() -> {
+                    int added = musicSrv.getPlayQueue().importM3u(getApplicationContext(), uri, rows);
+                    runOnUiThread(() -> {
+                        updateSleepAndQueueBadges();
+                        if (added > 0) {
+                            Toast.makeText(Main.this,
+                                    getString(R.string.m3u_import_success, added),
+                                    Toast.LENGTH_SHORT).show();
+                        } else {
+                            Toast.makeText(Main.this, R.string.m3u_import_none, Toast.LENGTH_LONG).show();
+                        }
+                    });
+                }, "SicMuImportM3u").start();
+            }
+        } else if (requestCode == M3U_EXPORT_REQUEST_CODE && resultCode == RESULT_OK) {
+            if (data != null && data.getData() != null && pendingM3uExportSongs != null) {
+                final Uri uri = data.getData();
+                final List<RowSong> toExport = new ArrayList<>(pendingM3uExportSongs);
+                pendingM3uExportSongs = null;
+                new Thread(() -> {
+                    boolean ok = PlayQueueManager.exportM3u(getApplicationContext(), uri, toExport);
+                    runOnUiThread(() -> Toast.makeText(Main.this,
+                            ok ? getString(R.string.m3u_export_success, toExport.size())
+                                    : getString(R.string.m3u_export_failed),
+                            Toast.LENGTH_SHORT).show());
+                }, "SicMuExportM3u").start();
+            }
         }
     }
 
@@ -1064,8 +1209,10 @@ public class Main extends AppCompatActivity {
                     long currPosMs = musicSrv.getCurrentPositionMs();
                     seekbar.setProgress((int) currPosMs);
                     setCurrDuration(currPosMs);
+                    updateActiveLyricHighlight(currPosMs);
                 }
             }
+            updateSleepAndQueueBadges();
         }
     };
 
@@ -1191,6 +1338,125 @@ public class Main extends AppCompatActivity {
                     (rowSongId, imageNum, bitmap) -> setCoverArt(rowSongId, imageNum, bitmap));
 
             setRatingDetails();
+            if (rowSong.getID() != loadedLyricsSongId) {
+                loadLyricsForSongAsync(rowSong);
+            }
+        }
+    }
+
+    public void showCoverDetailsTab(View view) {
+        showingLyricsTab = false;
+        updateDetailsTabVisibility();
+    }
+
+    public void showLyricsDetailsTab(View view) {
+        showingLyricsTab = true;
+        updateDetailsTabVisibility();
+        if (rows != null && rows.getCurrSong() != null && rows.getCurrSong().getID() != loadedLyricsSongId) {
+            loadLyricsForSongAsync(rows.getCurrSong());
+        }
+    }
+
+    private void updateDetailsTabVisibility() {
+        if (detailsCoverContainer == null || detailsLyricsContainer == null) return;
+        detailsCoverContainer.setVisibility(showingLyricsTab ? View.GONE : View.VISIBLE);
+        detailsLyricsContainer.setVisibility(showingLyricsTab ? View.VISIBLE : View.GONE);
+        int activeColor = getColorFromAttr(R.attr.colorTextPlaying);
+        int inactiveColor = getColorFromAttr(R.attr.colorTextSecondary);
+        if (tabCoverBtn != null) {
+            tabCoverBtn.setTextColor(showingLyricsTab ? inactiveColor : activeColor);
+            tabCoverBtn.setTypeface(null, showingLyricsTab ? Typeface.NORMAL : Typeface.BOLD);
+        }
+        if (tabLyricsBtn != null) {
+            tabLyricsBtn.setTextColor(showingLyricsTab ? activeColor : inactiveColor);
+            tabLyricsBtn.setTypeface(null, showingLyricsTab ? Typeface.BOLD : Typeface.NORMAL);
+        }
+        if (lyricsHintText != null) {
+            boolean showHint = showingLyricsTab && currentLyricsDoc != null && currentLyricsDoc.synced;
+            lyricsHintText.setVisibility(showHint ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    private void loadLyricsForSongAsync(@NonNull RowSong song) {
+        final long targetId = song.getID();
+        final String songPath = song.getPath();
+        loadedLyricsSongId = targetId;
+        activeLyricIndex = -1;
+        new Thread(() -> {
+            LyricsParser.LyricsDocument doc = LyricsParser.loadForSong(songPath);
+            runOnUiThread(() -> {
+                if (isFinishing() || isActivityDestroyed()) return;
+                RowSong curr = rows != null ? rows.getCurrSong() : null;
+                if (curr != null && curr.getID() != targetId) return;
+                currentLyricsDoc = doc;
+                activeLyricIndex = -1;
+                if (lyricsAdapter != null) lyricsAdapter.notifyDataSetChanged();
+                if (lyricsEmptyText != null) {
+                    lyricsEmptyText.setVisibility(doc == null || doc.isEmpty() ? View.VISIBLE : View.GONE);
+                }
+                if (lyricsListView != null) {
+                    lyricsListView.setVisibility(doc == null || doc.isEmpty() ? View.GONE : View.VISIBLE);
+                }
+                updateDetailsTabVisibility();
+                if (serviceBound && musicSrv != null) {
+                    updateActiveLyricHighlight(musicSrv.getCurrentPositionMs());
+                }
+            });
+        }, "SicMuLyricsLoad").start();
+    }
+
+    private void updateActiveLyricHighlight(long positionMs) {
+        if (!detailsOpened || !showingLyricsTab || currentLyricsDoc == null || !currentLyricsDoc.synced) {
+            return;
+        }
+        int newIdx = currentLyricsDoc.findActiveIndex(positionMs);
+        if (newIdx != activeLyricIndex) {
+            activeLyricIndex = newIdx;
+            if (lyricsAdapter != null) {
+                lyricsAdapter.notifyDataSetChanged();
+            }
+            if (lyricsListView != null && newIdx >= 0) {
+                int targetTop = Math.max(0, newIdx - 1);
+                lyricsListView.smoothScrollToPositionFromTop(targetTop, Row.convertDpToPixels(18, getResources()), 220);
+            }
+        }
+    }
+
+    private class LyricsAdapter extends BaseAdapter {
+        @Override
+        public int getCount() {
+            return currentLyricsDoc == null || currentLyricsDoc.lines == null ? 0 : currentLyricsDoc.lines.size();
+        }
+
+        @Override
+        public Object getItem(int position) {
+            return currentLyricsDoc.lines.get(position);
+        }
+
+        @Override
+        public long getItemId(int position) {
+            return position;
+        }
+
+        @Override
+        public View getView(int position, View convertView, ViewGroup parent) {
+            TextView tv;
+            if (convertView instanceof TextView) {
+                tv = (TextView) convertView;
+            } else {
+                tv = new TextView(Main.this);
+                int padH = Row.convertDpToPixels(10, getResources());
+                int padV = Row.convertDpToPixels(5, getResources());
+                tv.setPadding(padH, padV, padH, padV);
+                tv.setGravity(Gravity.CENTER_HORIZONTAL);
+            }
+            LyricsParser.LyricLine line = currentLyricsDoc.lines.get(position);
+            tv.setText(line.text);
+            boolean isActive = currentLyricsDoc.synced && position == activeLyricIndex;
+            tv.setTextColor(getColorFromAttr(isActive ? R.attr.colorTextPlaying : R.attr.colorTextSecondary));
+            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, isActive ? 15f : 13f);
+            tv.setTypeface(null, isActive ? Typeface.BOLD : Typeface.NORMAL);
+            return tv;
         }
     }
 
@@ -1255,7 +1521,7 @@ public class Main extends AppCompatActivity {
             albumImage.setLayoutParams(new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         } else {
-            lp.height = Row.convertDpToPixels(172, getResources());
+            lp.height = Row.convertDpToPixels(208, getResources());
             detailsLayout.setLayoutParams(lp);
             details_right_layout.setVisibility(View.VISIBLE);
             LinearLayout.LayoutParams imgLp = new LinearLayout.LayoutParams(
@@ -1316,33 +1582,95 @@ public class Main extends AppCompatActivity {
         AlertDialog.Builder altBld = new AlertDialog.Builder(this);
         altBld.setIcon(R.drawable.ic_action_edit);
         altBld.setTitle(getString(R.string.ic_action_edit_folder, cutLongStringAndDots(row.getName(), 40)));
-        final CharSequence[] items = {
-                getString(R.string.action_play),
-                getString(R.string.action_rate_group),
-                getString(R.string.action_rate_group_overwrite),
-                getString(R.string.action_rescan),
-        };
 
-        altBld.setItems(items, (DialogInterface dialog, int item) -> {
-            if (musicSrv != null) {
-                switch (item) {
-                    case 0:
-                        longClickOnRow(position);
-                        break;
-                    case 1:
-                        if (ensureAllFilesAccessForWriteOrDelete()) {
-                            openRateRowMenu(row.getName(), position, false);
-                        }
-                        break;
-                    case 2:
-                        if (ensureAllFilesAccessForWriteOrDelete()) {
-                            openRateRowMenu(row.getName(), position, true);
-                        }
-                        break;
-                    case 3:
-                        rescan(row);
-                        break;
+        final ArrayList<String> labels = new ArrayList<>();
+        final ArrayList<Integer> actions = new ArrayList<>();
+        final int ACT_PLAY = 0, ACT_RESUME = 1, ACT_PIN = 2, ACT_ADD_QUEUE = 3,
+                ACT_EXPORT_M3U = 4, ACT_RATE_UNRATED = 5, ACT_RATE_ALL = 6, ACT_RESCAN = 7;
+
+        labels.add(getString(R.string.action_play));
+        actions.add(ACT_PLAY);
+
+        final String folderPath = row.getPath();
+        if (folderPath != null && !folderPath.isEmpty() && rows != null) {
+            LibraryStateStore.FolderCheckpoint cp = LibraryStateStore.getFolderCheckpoint(this, folderPath);
+            if (cp != null) {
+                RowSong cpSong = rows.findSongById(cp.songId);
+                if (cpSong != null) {
+                    labels.add(getString(R.string.action_resume_folder_at,
+                            cutLongStringAndDots(cpSong.getTitle(), 22),
+                            RowSong.msToMinutes(cp.positionMs)));
+                    actions.add(ACT_RESUME);
                 }
+            }
+            if (rows.getFilter() == Filter.TREE || rows.getFilter() == Filter.FOLDER) {
+                boolean pinned = LibraryStateStore.isFolderPinned(this, folderPath);
+                labels.add(getString(pinned ? R.string.action_unpin_folder : R.string.action_pin_folder));
+                actions.add(ACT_PIN);
+            }
+        }
+
+        labels.add(getString(R.string.action_add_folder_to_queue));
+        actions.add(ACT_ADD_QUEUE);
+        labels.add(getString(R.string.action_export_folder_m3u));
+        actions.add(ACT_EXPORT_M3U);
+        labels.add(getString(R.string.action_rate_group));
+        actions.add(ACT_RATE_UNRATED);
+        labels.add(getString(R.string.action_rate_group_overwrite));
+        actions.add(ACT_RATE_ALL);
+        labels.add(getString(R.string.action_rescan));
+        actions.add(ACT_RESCAN);
+
+        altBld.setItems(labels.toArray(new CharSequence[0]), (DialogInterface dialog, int idx) -> {
+            if (musicSrv == null || rows == null || idx < 0 || idx >= actions.size()) return;
+            switch (actions.get(idx)) {
+                case ACT_PLAY:
+                    longClickOnRow(position);
+                    break;
+                case ACT_RESUME:
+                    if (musicSrv.resumeFolderFromCheckpoint(folderPath)) {
+                        updatePlayButton();
+                        disableTrackLooper(false);
+                        unfoldAndscrollToCurrSong();
+                    }
+                    break;
+                case ACT_PIN: {
+                    boolean nowPinned = LibraryStateStore.togglePinFolder(this, folderPath);
+                    rows.reinit();
+                    if (songAdt != null) songAdt.notifyDataSetChanged();
+                    unfoldAndscrollToCurrSong();
+                    Toast.makeText(this,
+                            getString(nowPinned ? R.string.toast_folder_pinned : R.string.toast_folder_unpinned, row.getName()),
+                            Toast.LENGTH_SHORT).show();
+                    break;
+                }
+                case ACT_ADD_QUEUE: {
+                    ArrayList<RowSong> songs = rows.getSongsInGroup(row);
+                    musicSrv.getPlayQueue().addAllToQueue(songs);
+                    updateSleepAndQueueBadges();
+                    Toast.makeText(this,
+                            getString(R.string.toast_folder_queue_added, songs.size()),
+                            Toast.LENGTH_SHORT).show();
+                    break;
+                }
+                case ACT_EXPORT_M3U: {
+                    ArrayList<RowSong> songs = rows.getSongsInGroup(row);
+                    launchM3uExport(songs, row.getName());
+                    break;
+                }
+                case ACT_RATE_UNRATED:
+                    if (ensureAllFilesAccessForWriteOrDelete()) {
+                        openRateRowMenu(row.getName(), position, false);
+                    }
+                    break;
+                case ACT_RATE_ALL:
+                    if (ensureAllFilesAccessForWriteOrDelete()) {
+                        openRateRowMenu(row.getName(), position, true);
+                    }
+                    break;
+                case ACT_RESCAN:
+                    rescan(row);
+                    break;
             }
         });
         altBld.create().show();
@@ -1402,11 +1730,18 @@ public class Main extends AppCompatActivity {
 
         final ArrayList<String> labels = new ArrayList<>();
         final ArrayList<Integer> actions = new ArrayList<>();
-        final int ACT_PLAY = 0, ACT_LOCATE = 1, ACT_RATE = 2, ACT_DETAILS = 3, ACT_DELETE = 4;
+        final int ACT_PLAY = 0, ACT_PLAY_NEXT = 1, ACT_ADD_QUEUE = 2, ACT_LOCATE = 3,
+                ACT_RATE = 4, ACT_DETAILS = 5, ACT_SHARE = 6, ACT_RENAME = 7, ACT_DELETE = 8;
 
         labels.add(getString(R.string.action_play));
         actions.add(ACT_PLAY);
-        if (rows != null && rows.isSearching()) {
+        labels.add(getString(R.string.action_play_next));
+        actions.add(ACT_PLAY_NEXT);
+        labels.add(getString(R.string.action_add_to_queue));
+        actions.add(ACT_ADD_QUEUE);
+        if (rows != null && (rows.isSearching()
+                || rows.getFilter() == Filter.RECENT_ADDED
+                || rows.getFilter() == Filter.RECENT_PLAYED)) {
             labels.add(getString(R.string.action_locate_in_tree));
             actions.add(ACT_LOCATE);
         }
@@ -1414,7 +1749,11 @@ public class Main extends AppCompatActivity {
         actions.add(ACT_RATE);
         labels.add(getString(R.string.show_song_details));
         actions.add(ACT_DETAILS);
+        labels.add(getString(R.string.action_share_song));
+        actions.add(ACT_SHARE);
         if (rows != null && row != rows.getCurrSong()) {
+            labels.add(getString(R.string.action_rename_song));
+            actions.add(ACT_RENAME);
             labels.add(getString(R.string.action_delete_song));
             actions.add(ACT_DELETE);
         }
@@ -1424,6 +1763,20 @@ public class Main extends AppCompatActivity {
             switch (actions.get(idx)) {
                 case ACT_PLAY:
                     clickOnRow(position);
+                    break;
+                case ACT_PLAY_NEXT:
+                    musicSrv.getPlayQueue().playNext(row.getID());
+                    updateSleepAndQueueBadges();
+                    Toast.makeText(this,
+                            getString(R.string.toast_play_next_added, row.getTitle()),
+                            Toast.LENGTH_SHORT).show();
+                    break;
+                case ACT_ADD_QUEUE:
+                    musicSrv.getPlayQueue().addToQueue(row.getID());
+                    updateSleepAndQueueBadges();
+                    Toast.makeText(this,
+                            getString(R.string.toast_queue_added, row.getTitle()),
+                            Toast.LENGTH_SHORT).show();
                     break;
                 case ACT_LOCATE:
                     locateSongInTree(row);
@@ -1436,6 +1789,12 @@ public class Main extends AppCompatActivity {
                 case ACT_DETAILS:
                     showPopupSongInfo(row);
                     break;
+                case ACT_SHARE:
+                    shareSongFile(row);
+                    break;
+                case ACT_RENAME:
+                    promptRenameSongFile(row);
+                    break;
                 case ACT_DELETE:
                     deleteSongFile(row);
                     break;
@@ -1444,10 +1803,68 @@ public class Main extends AppCompatActivity {
         altBld.create().show();
     }
 
+    private void shareSongFile(@NonNull RowSong song) {
+        try {
+            Intent share = new Intent(Intent.ACTION_SEND);
+            String mime = song.getMime();
+            share.setType(mime != null && !mime.isEmpty() ? mime : "audio/*");
+            share.putExtra(Intent.EXTRA_STREAM, song.getExternalContentUri());
+            share.putExtra(Intent.EXTRA_SUBJECT, song.getTitle());
+            share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(Intent.createChooser(share, getString(R.string.share_song_chooser)));
+        } catch (Exception e) {
+            Toast.makeText(this, R.string.share_song_failed, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void promptRenameSongFile(@NonNull RowSong song) {
+        if (rows == null || song == rows.getCurrSong()) return;
+        if (!ensureAllFilesAccessForWriteOrDelete()) return;
+
+        final EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setHint(R.string.rename_song_hint);
+        input.setText(song.getFilename());
+        int dot = song.getFilename().lastIndexOf('.');
+        if (dot > 0) {
+            input.setSelection(0, dot);
+        } else {
+            input.setSelection(input.getText().length());
+        }
+        int pad = Row.convertDpToPixels(16, getResources());
+        LinearLayout box = new LinearLayout(this);
+        box.setPadding(pad, pad / 2, pad, 0);
+        box.addView(input, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.rename_song_title)
+                .setView(box)
+                .setPositiveButton(R.string.action_ok, (d, w) -> {
+                    String newName = input.getText().toString().trim();
+                    if (newName.isEmpty()) return;
+                    if (rows.renameSongFile(song, newName)) {
+                        if (songAdt != null) songAdt.notifyDataSetChanged();
+                        Toast.makeText(this, getString(R.string.rename_song_ok, song.getFilename()),
+                                Toast.LENGTH_SHORT).show();
+                    } else {
+                        Toast.makeText(this, R.string.rename_song_failed, Toast.LENGTH_LONG).show();
+                    }
+                })
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+    }
+
     private void locateSongInTree(@NonNull RowSong row) {
         closeSearchBar(null);
         if (rows != null) {
-            rows.selectSong(row);
+            if (rows.getFilter() == Filter.RECENT_ADDED || rows.getFilter() == Filter.RECENT_PLAYED) {
+                rows.setFilter(Filter.TREE);
+                setSortButton();
+            }
+            rows.selectSongById(row.getID());
+            if (songAdt != null) songAdt.notifyDataSetChanged();
+            updateEmptyAndWarningState();
             unfoldAndscrollToCurrSong();
         }
     }
@@ -1507,34 +1924,406 @@ public class Main extends AppCompatActivity {
         final CharSequence[] items = {
                 getString(R.string.action_sort_tree),
                 getString(R.string.action_sort_folder),
-                getString(R.string.action_sort_artist)
+                getString(R.string.action_sort_artist),
+                getString(R.string.action_sort_recent_added),
+                getString(R.string.action_sort_recent_played)
         };
 
         int checkedItem;
-        if (rows.getFilter() == Filter.TREE)
-            checkedItem = 0;
-        else if (rows.getFilter() == Filter.FOLDER)
-            checkedItem = 1;
-        else
-            checkedItem = 2;
+        switch (rows.getFilter()) {
+            case TREE: checkedItem = 0; break;
+            case FOLDER: checkedItem = 1; break;
+            case ARTIST: checkedItem = 2; break;
+            case RECENT_ADDED: checkedItem = 3; break;
+            case RECENT_PLAYED: checkedItem = 4; break;
+            default: checkedItem = 0; break;
+        }
 
         altBld.setSingleChoiceItems(items, checkedItem, (DialogInterface dialog, int item) -> {
             if (musicSrv != null && rows != null) {
-                Filter oldFilter = rows.getFilter();
+                Filter target;
                 switch (item) {
-                    case 0: rows.setFilter(Filter.TREE); break;
-                    case 1: rows.setFilter(Filter.FOLDER); break;
-                    case 2: rows.setFilter(Filter.ARTIST); break;
+                    case 1: target = Filter.FOLDER; break;
+                    case 2: target = Filter.ARTIST; break;
+                    case 3: target = Filter.RECENT_ADDED; break;
+                    case 4: target = Filter.RECENT_PLAYED; break;
+                    default: target = Filter.TREE; break;
                 }
-                if (oldFilter != rows.getFilter()) {
-                    if (songAdt != null) songAdt.notifyDataSetChanged();
-                    unfoldAndscrollToCurrSong();
-                    setSortButton();
-                }
+                switchLibraryFilter(target);
                 dialog.dismiss();
             }
         });
+        altBld.setNeutralButton(R.string.action_track_sort_order, (d, w) -> openSongSortOrderDialog());
         altBld.create().show();
+    }
+
+    private void openSongSortOrderDialog() {
+        if (rows == null) return;
+        String[] entries = getResources().getStringArray(R.array.song_sort_order_entries);
+        int checked = rows.getSongSortOrder().ordinal();
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.song_sort_order_title)
+                .setSingleChoiceItems(entries, checked, (dialog, which) -> {
+                    rows.setSongSortOrder(SongSortOrder.fromOrdinal(which));
+                    if (songAdt != null) songAdt.notifyDataSetChanged();
+                    unfoldAndscrollToCurrSong();
+                    dialog.dismiss();
+                })
+                .show();
+    }
+
+    private void switchLibraryFilter(Filter target) {
+        if (rows == null) return;
+        if (rows.isSearching()) {
+            searchInput.setText("");
+            rows.clearSearch();
+        }
+        rows.setFilter(target);
+        if (songAdt != null) songAdt.notifyDataSetChanged();
+        updateEmptyAndWarningState();
+        unfoldAndscrollToCurrSong();
+        setSortButton();
+    }
+
+    public void showTreeView(View view) {
+        switchLibraryFilter(Filter.TREE);
+        closeSearchBar(null);
+    }
+
+    public void showRecentAdded(View view) {
+        switchLibraryFilter(Filter.RECENT_ADDED);
+        hideSoftKeyboard();
+    }
+
+    public void showRecentPlayed(View view) {
+        switchLibraryFilter(Filter.RECENT_PLAYED);
+        hideSoftKeyboard();
+    }
+
+    public void foldAllFromDrawer(View view) {
+        fold();
+        startCloseMoreButtonsTimer();
+    }
+
+    private void updateSleepAndQueueBadges() {
+        if (!serviceBound || musicSrv == null) return;
+        if (sleepBadge != null) {
+            int mode = musicSrv.getSleepMode();
+            if (mode == MusicService.SLEEP_TIMED) {
+                long rem = musicSrv.getSleepRemainingMs();
+                if (rem > 0) {
+                    sleepBadge.setText(RowSong.msToMinutes(rem));
+                    sleepBadge.setVisibility(View.VISIBLE);
+                } else {
+                    sleepBadge.setVisibility(View.GONE);
+                }
+            } else if (mode == MusicService.SLEEP_END_OF_TRACK) {
+                sleepBadge.setText(R.string.sleep_badge_track);
+                sleepBadge.setVisibility(View.VISIBLE);
+            } else if (mode == MusicService.SLEEP_END_OF_FOLDER) {
+                sleepBadge.setText(R.string.sleep_badge_folder);
+                sleepBadge.setVisibility(View.VISIBLE);
+            } else {
+                sleepBadge.setVisibility(View.GONE);
+            }
+        }
+        int qSize = musicSrv.getPlayQueue().size();
+        if (queueLabel != null) {
+            queueLabel.setText(qSize > 0
+                    ? getString(R.string.label_queue) + " (" + qSize + ")"
+                    : getString(R.string.label_queue));
+        }
+        if (chipOpenQueue != null) {
+            chipOpenQueue.setText(qSize > 0
+                    ? getString(R.string.chip_queue) + " (" + qSize + ")"
+                    : getString(R.string.chip_queue));
+        }
+    }
+
+    public void openSleepTimerDialog(View view) {
+        if (!serviceBound || musicSrv == null) return;
+        final ArrayList<String> labels = new ArrayList<>();
+        final ArrayList<Integer> codes = new ArrayList<>();
+        labels.add(getString(R.string.sleep_15m)); codes.add(15);
+        labels.add(getString(R.string.sleep_30m)); codes.add(30);
+        labels.add(getString(R.string.sleep_45m)); codes.add(45);
+        labels.add(getString(R.string.sleep_60m)); codes.add(60);
+        labels.add(getString(R.string.sleep_end_of_track)); codes.add(-1);
+        labels.add(getString(R.string.sleep_end_of_folder)); codes.add(-2);
+        if (musicSrv.getSleepMode() != MusicService.SLEEP_OFF) {
+            labels.add(getString(R.string.sleep_cancel)); codes.add(0);
+        }
+
+        new AlertDialog.Builder(this)
+                .setIcon(R.drawable.ic_menu_timer)
+                .setTitle(R.string.sleep_dialog_title)
+                .setItems(labels.toArray(new CharSequence[0]), (d, which) -> {
+                    int c = codes.get(which);
+                    if (c > 0) {
+                        musicSrv.startSleepTimer(c);
+                        Toast.makeText(this, getString(R.string.sleep_toast_minutes, c), Toast.LENGTH_SHORT).show();
+                    } else if (c == -1) {
+                        musicSrv.startSleepEndOfTrack();
+                        Toast.makeText(this, R.string.sleep_toast_end_track, Toast.LENGTH_SHORT).show();
+                    } else if (c == -2) {
+                        musicSrv.startSleepEndOfFolder();
+                        Toast.makeText(this, R.string.sleep_toast_end_folder, Toast.LENGTH_SHORT).show();
+                    } else {
+                        musicSrv.stopSleepTimer();
+                        Toast.makeText(this, R.string.sleep_toast_cancelled, Toast.LENGTH_SHORT).show();
+                    }
+                    updateSleepAndQueueBadges();
+                })
+                .show();
+        startCloseMoreButtonsTimer();
+    }
+
+    public void openQueueDialog(View view) {
+        if (!serviceBound || musicSrv == null || rows == null) return;
+        final PlayQueueManager pq = musicSrv.getPlayQueue();
+        final List<RowSong> queued = pq.resolveSongs(rows);
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(this)
+                .setTitle(getString(R.string.queue_dialog_title, queued.size()))
+                .setNeutralButton(R.string.queue_import_m3u, (d, w) -> launchM3uImport())
+                .setPositiveButton(R.string.close, null);
+
+        if (queued.isEmpty()) {
+            builder.setMessage(R.string.queue_empty);
+            builder.show();
+        } else {
+            final ArrayList<String> display = new ArrayList<>();
+            for (int i = 0; i < queued.size(); i++) {
+                RowSong s = queued.get(i);
+                display.add((i + 1) + ". " + s.getTitle() + "  —  " + s.getArtist());
+            }
+            ListView lv = new ListView(this);
+            ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, display);
+            lv.setAdapter(adapter);
+            builder.setView(lv);
+            builder.setNegativeButton(R.string.queue_clear, (d, w) -> {
+                pq.clear();
+                updateSleepAndQueueBadges();
+                Toast.makeText(this, R.string.queue_cleared_toast, Toast.LENGTH_SHORT).show();
+            });
+            builder.setPositiveButton(R.string.queue_export_m3u, (d, w) -> launchM3uExport(queued, "sicmu_queue"));
+
+            final AlertDialog dlg = builder.create();
+            lv.setOnItemClickListener((parent, v, pos, id) -> {
+                if (pos >= 0 && pos < queued.size()) {
+                    RowSong picked = queued.get(pos);
+                    pq.removeAt(pos);
+                    rows.selectSongById(picked.getID());
+                    playAlreadySelectedSong();
+                    updateSleepAndQueueBadges();
+                    dlg.dismiss();
+                }
+            });
+            lv.setOnItemLongClickListener((parent, v, pos, id) -> {
+                if (pos >= 0 && pos < queued.size()) {
+                    pq.removeAt(pos);
+                    queued.remove(pos);
+                    display.clear();
+                    for (int i = 0; i < queued.size(); i++) {
+                        RowSong s = queued.get(i);
+                        display.add((i + 1) + ". " + s.getTitle() + "  —  " + s.getArtist());
+                    }
+                    adapter.notifyDataSetChanged();
+                    dlg.setTitle(getString(R.string.queue_dialog_title, queued.size()));
+                    updateSleepAndQueueBadges();
+                    Toast.makeText(this, R.string.queue_removed_toast, Toast.LENGTH_SHORT).show();
+                    if (queued.isEmpty()) dlg.dismiss();
+                    return true;
+                }
+                return false;
+            });
+            dlg.show();
+        }
+        startCloseMoreButtonsTimer();
+    }
+
+    private void launchM3uImport() {
+        try {
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("*/*");
+            startActivityForResult(intent, M3U_IMPORT_REQUEST_CODE);
+        } catch (Exception e) {
+            Toast.makeText(this, R.string.m3u_import_none, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void launchM3uExport(List<RowSong> songs, String baseName) {
+        if (songs == null || songs.isEmpty()) {
+            Toast.makeText(this, R.string.m3u_export_empty, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        pendingM3uExportSongs = new ArrayList<>(songs);
+        String safeName = (baseName != null ? baseName : "playlist").replaceAll("[\\\\/:*?\"<>|]", "_") + ".m3u8";
+        try {
+            Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("audio/x-mpegurl");
+            intent.putExtra(Intent.EXTRA_TITLE, safeName);
+            startActivityForResult(intent, M3U_EXPORT_REQUEST_CODE);
+        } catch (Exception e) {
+            Toast.makeText(this, R.string.m3u_export_failed, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    public void openEqualizerDialog(View view) {
+        if (!serviceBound || musicSrv == null || musicSrv.getAudioEffects() == null) return;
+        final AudioEffectsController fx = musicSrv.getAudioEffects();
+        int pad = Row.convertDpToPixels(16, getResources());
+
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(pad, pad / 2, pad, pad / 2);
+        scroll.addView(root);
+
+        // Preset selector
+        String[] presetLabels = getResources().getStringArray(R.array.eq_presets);
+        Spinner presetSpinner = new Spinner(this);
+        ArrayAdapter<String> spinnerAdt = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, presetLabels);
+        spinnerAdt.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        presetSpinner.setAdapter(spinnerAdt);
+        root.addView(presetSpinner);
+
+        final int numBands = fx.getNumberOfBands();
+        final short[] range = fx.getBandLevelRange();
+        final short minMb = range[0];
+        final short maxMb = range[1];
+        final int spanMb = Math.max(1, maxMb - minMb);
+        final SeekBar[] bandBars = new SeekBar[numBands];
+        final TextView[] bandLabels = new TextView[numBands];
+        final boolean[] programmaticUpdate = { true };
+        final int[] lastPresetPos = { fx.getPreset() };
+
+        for (int i = 0; i < numBands; i++) {
+            final short band = (short) i;
+            final int freqHz = fx.getCenterFreqHz(band);
+            final String freqLabel = freqHz >= 1000
+                    ? String.format(Locale.US, "%.1f kHz", freqHz / 1000f)
+                    : freqHz + " Hz";
+
+            TextView label = new TextView(this);
+            label.setPadding(0, Row.convertDpToPixels(8, getResources()), 0, 2);
+            label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+            bandLabels[i] = label;
+            root.addView(label);
+
+            SeekBar bar = new SeekBar(this);
+            bar.setMax(spanMb);
+            bandBars[i] = bar;
+            root.addView(bar);
+
+            bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                @Override
+                public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                    short levelMb = (short) (minMb + progress);
+                    label.setText(String.format(Locale.US, "%s  (%+.1f dB)", freqLabel, levelMb / 100f));
+                    if (fromUser && !programmaticUpdate[0]) {
+                        fx.setCustomBandLevel(band, levelMb);
+                        if (presetSpinner.getSelectedItemPosition() != AudioEffectsController.PRESET_CUSTOM) {
+                            programmaticUpdate[0] = true;
+                            lastPresetPos[0] = AudioEffectsController.PRESET_CUSTOM;
+                            presetSpinner.setSelection(AudioEffectsController.PRESET_CUSTOM);
+                            programmaticUpdate[0] = false;
+                        }
+                    }
+                }
+                @Override public void onStartTrackingTouch(SeekBar seekBar) {}
+                @Override public void onStopTrackingTouch(SeekBar seekBar) {}
+            });
+        }
+
+        // Bass boost slider
+        TextView bassLabel = new TextView(this);
+        bassLabel.setPadding(0, Row.convertDpToPixels(12, getResources()), 0, 2);
+        bassLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+        bassLabel.setTypeface(null, Typeface.BOLD);
+        root.addView(bassLabel);
+
+        SeekBar bassBar = new SeekBar(this);
+        bassBar.setMax(100);
+        root.addView(bassBar);
+
+        Runnable syncSliders = () -> {
+            programmaticUpdate[0] = true;
+            for (int i = 0; i < numBands; i++) {
+                short lvl = fx.getCurrentBandLevel((short) i);
+                int prog = Math.max(0, Math.min(spanMb, lvl - minMb));
+                bandBars[i].setProgress(prog);
+                int freqHz = fx.getCenterFreqHz((short) i);
+                String freqLabel = freqHz >= 1000
+                        ? String.format(Locale.US, "%.1f kHz", freqHz / 1000f)
+                        : freqHz + " Hz";
+                bandLabels[i].setText(String.format(Locale.US, "%s  (%+.1f dB)", freqLabel, lvl / 100f));
+            }
+            int bassPct = fx.getBassStrength() / 10;
+            bassBar.setProgress(bassPct);
+            bassLabel.setText(getString(R.string.eq_bass_boost, bassPct));
+            programmaticUpdate[0] = false;
+        };
+
+        presetSpinner.setSelection(fx.getPreset(), false);
+        syncSliders.run();
+
+        presetSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View v, int position, long id) {
+                if (programmaticUpdate[0] || position == lastPresetPos[0]) return;
+                lastPresetPos[0] = position;
+                fx.setPreset(position);
+                syncSliders.run();
+            }
+            @Override public void onNothingSelected(AdapterView<?> parent) {}
+        });
+
+        bassBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                bassLabel.setText(getString(R.string.eq_bass_boost, progress));
+                if (fromUser && !programmaticUpdate[0]) {
+                    fx.setBassStrength(progress * 10);
+                    if (presetSpinner.getSelectedItemPosition() == AudioEffectsController.PRESET_OFF && progress > 0) {
+                        programmaticUpdate[0] = true;
+                        lastPresetPos[0] = AudioEffectsController.PRESET_CUSTOM;
+                        presetSpinner.setSelection(AudioEffectsController.PRESET_CUSTOM);
+                        programmaticUpdate[0] = false;
+                    }
+                }
+            }
+            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
+            @Override public void onStopTrackingTouch(SeekBar seekBar) {}
+        });
+
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.eq_dialog_title)
+                .setView(scroll)
+                .setNeutralButton(R.string.eq_system_eq, (d, w) -> openSystemEqualizer())
+                .setNegativeButton(R.string.eq_reset, (d, w) -> {
+                    fx.setPreset(AudioEffectsController.PRESET_OFF);
+                    fx.setBassStrength(0);
+                })
+                .setPositiveButton(R.string.close, null)
+                .show();
+        startCloseMoreButtonsTimer();
+    }
+
+    private void openSystemEqualizer() {
+        try {
+            Intent intent = new Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL);
+            intent.putExtra(AudioEffect.EXTRA_PACKAGE_NAME, getPackageName());
+            intent.putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC);
+            if (musicSrv != null && musicSrv.getAudioSessionId() > 0) {
+                intent.putExtra(AudioEffect.EXTRA_AUDIO_SESSION, musicSrv.getAudioSessionId());
+            }
+            startActivityForResult(intent, 0);
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, R.string.eq_system_eq_unavailable, Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void openRepeatMenu() {

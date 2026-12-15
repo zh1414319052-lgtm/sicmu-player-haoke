@@ -116,6 +116,10 @@ public class ParametersImpl implements Parameters {
         return getPref().getBoolean(PrefKeys.SAVE_SONG_POS.name(), false);
     }
 
+    public boolean getSaveFolderPos() {
+        return getPref().getBoolean(PrefKeys.SAVE_FOLDER_POS.name(), true);
+    }
+
     public int getSongPos() {
         return getPref().getInt(PrefKeys.SONG_POS.name(), -1);
     }
@@ -151,6 +155,25 @@ public class ParametersImpl implements Parameters {
 
     public void setFilter(Filter filter) {
         getEditor().putString(PrefKeys.FILTER.name(), filter.name()).apply();
+    }
+
+    public SongSortOrder getSongSortOrder() {
+        String raw = getPref().getString(PrefKeys.SONG_SORT_ORDER.name(), "0");
+        if (raw == null || raw.isEmpty()) return SongSortOrder.DEFAULT;
+        try {
+            return SongSortOrder.fromOrdinal(Integer.parseInt(raw.trim()));
+        } catch (NumberFormatException ignored) {
+        }
+        try {
+            return SongSortOrder.valueOf(raw);
+        } catch (Exception e) {
+            return SongSortOrder.DEFAULT;
+        }
+    }
+
+    public void setSongSortOrder(SongSortOrder order) {
+        SongSortOrder safe = order != null ? order : SongSortOrder.DEFAULT;
+        getEditor().putString(PrefKeys.SONG_SORT_ORDER.name(), String.valueOf(safe.ordinal())).apply();
     }
 
     public RepeatMode getRepeatMode() {
@@ -231,6 +254,18 @@ public class ParametersImpl implements Parameters {
 
     public boolean getMediaButtonStartAppShake() {
         return getPref().getBoolean(PrefKeys.MEDIA_BUTTON_START_APP.name(), true);
+    }
+
+    public boolean getAutoPlayOnOpen() {
+        return getPref().getBoolean(PrefKeys.AUTO_PLAY_ON_OPEN.name(), false);
+    }
+
+    public boolean getAutoPlayOnHeadset() {
+        return getPref().getBoolean(PrefKeys.AUTO_PLAY_ON_HEADSET.name(), false);
+    }
+
+    public boolean getVolumeKeySkip() {
+        return getPref().getBoolean(PrefKeys.VOLUME_KEY_SKIP.name(), false);
     }
 
     public boolean getVibrate() {

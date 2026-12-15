@@ -364,4 +364,122 @@
     <string name="enabled">已开启</string>
     <string name="disabled">已关闭</string>
 
+    <!-- Round 2: 文件夹置顶、多维排序、离线歌词、队列/M3U、分目录续播、定时淡出、均衡器、桌面组件、最近历史、快捷操作、分享改名 -->
+    <string name="action_ok">确定</string>
+    <string name="action_cancel">取消</string>
+    <string name="label_queue">队列</string>
+    <string name="label_sleep">定时</string>
+    <string name="label_eq">音效</string>
+    <string name="label_fold">折叠</string>
+
+    <string name="action_pin_folder">置顶 / 收藏该文件夹</string>
+    <string name="action_unpin_folder">取消置顶该文件夹</string>
+    <string name="toast_folder_pinned">已置顶文件夹：%s</string>
+    <string name="toast_folder_unpinned">已取消置顶：%s</string>
+    <string name="action_track_sort_order">文件夹内曲目排序方式…</string>
+    <string name="song_sort_order_title">文件夹内曲目排序</string>
+    <string-array name="song_sort_order_entries">
+        <item>默认（按专辑曲号或文件名）</item>
+        <item>按修改时间（最新优先）</item>
+        <item>按文件名（A–Z 自然序）</item>
+        <item>按专辑与曲号</item>
+        <item>按时长（最长优先）</item>
+    </string-array>
+    <string-array name="song_sort_order_values">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+    </string-array>
+
+    <string name="tab_cover">封面</string>
+    <string name="tab_lyrics">歌词</string>
+    <string name="lyrics_empty">未找到同目录 .lrc 歌词文件或音频内嵌歌词。</string>
+    <string name="lyrics_seek_hint">点击任意时间轴歌词即可跳转播放</string>
+
+    <string name="action_play_next">下一首播放</string>
+    <string name="action_add_to_queue">加入播放队列</string>
+    <string name="action_add_folder_to_queue">将整个文件夹加入队列</string>
+    <string name="action_export_folder_m3u">导出该文件夹为 M3U 歌单</string>
+    <string name="toast_play_next_added">已设为下一首播放：%s</string>
+    <string name="toast_queue_added">已加入队列：%s</string>
+    <string name="toast_folder_queue_added">已将 %d 首歌曲加入播放队列</string>
+    <string name="queue_dialog_title">待播队列（%d 首）</string>
+    <string name="queue_empty">当前待播队列为空。长按任意歌曲或文件夹即可加入，也可直接导入 M3U 歌单。</string>
+    <string name="queue_import_m3u">导入 M3U</string>
+    <string name="queue_export_m3u">导出 M3U</string>
+    <string name="queue_clear">清空</string>
+    <string name="queue_cleared_toast">已清空待播队列</string>
+    <string name="queue_removed_toast">已从队列移除</string>
+    <string name="m3u_export_success">已导出 %d 首歌曲到 M3U 歌单</string>
+    <string name="m3u_export_failed">导出 M3U 歌单失败</string>
+    <string name="m3u_export_empty">没有可导出的歌曲</string>
+    <string name="m3u_import_success">已从 M3U 导入 %d 首本地匹配歌曲到队列</string>
+    <string name="m3u_import_none">该 M3U 歌单中未匹配到当前曲库的本地文件</string>
+
+    <string name="action_resume_folder">从上次进度续播该文件夹</string>
+    <string name="action_resume_folder_at">续播：%1$s（%2$s）</string>
+    <string name="settings_save_folder_pos_title">按文件夹独立记忆播放进度</string>
+    <string name="settings_save_folder_pos_summary">为每个文件夹、有声书或播客独立保存上次听到的曲目与时间点</string>
+
+    <string name="sleep_dialog_title">定时停止（最后 12 秒柔和淡出）</string>
+    <string name="sleep_15m">15 分钟后停止</string>
+    <string name="sleep_30m">30 分钟后停止</string>
+    <string name="sleep_45m">45 分钟后停止</string>
+    <string name="sleep_60m">60 分钟后停止</string>
+    <string name="sleep_end_of_track">播完当前单曲后停止</string>
+    <string name="sleep_end_of_folder">播完当前文件夹后停止</string>
+    <string name="sleep_cancel">取消定时停止</string>
+    <string name="sleep_toast_minutes">已设置 %d 分钟后淡出停止播放</string>
+    <string name="sleep_toast_end_track">将在当前单曲播完后自动停止</string>
+    <string name="sleep_toast_end_folder">将在当前文件夹播完后自动停止</string>
+    <string name="sleep_toast_cancelled">已取消定时停止</string>
+    <string name="sleep_badge_track">本曲</string>
+    <string name="sleep_badge_folder">本夹</string>
+
+    <string name="eq_dialog_title">均衡器与音效</string>
+    <string-array name="eq_presets">
+        <item>关闭（原声直出）</item>
+        <item>平直标准</item>
+        <item>人声清晰（播客 / 有声书）</item>
+        <item>深夜低音</item>
+        <item>流行与摇滚</item>
+        <item>原声民谣</item>
+        <item>自定义</item>
+    </string-array>
+    <string name="eq_bass_boost">低音增强：%d%%</string>
+    <string name="eq_system_eq">系统音效</string>
+    <string name="eq_system_eq_unavailable">当前设备未安装系统均衡器面板</string>
+    <string name="eq_reset">重置</string>
+
+    <string name="widget_compact_name">西克穆极简条（4×1）</string>
+    <string name="widget_large_name">西克穆封面目录卡片（4×2）</string>
+    <string name="widget_tap_to_open">点击打开本地曲库</string>
+    <string name="widget_idle_hint">本地文件夹音乐播放器</string>
+
+    <string name="action_sort_recent_added">最近添加</string>
+    <string name="action_sort_recent_played">最近播放</string>
+    <string name="chip_recent_added">最近添加</string>
+    <string name="chip_recent_played">最近播放</string>
+    <string name="chip_queue">待播队列</string>
+    <string name="empty_recent_played_title">暂无最近播放记录</string>
+    <string name="empty_recent_played_subtitle">播放过的歌曲会自动按时间先后收录在这里。</string>
+
+    <string name="settings_autoplay_open_title">启动应用后自动继续播放</string>
+    <string name="settings_autoplay_open_summary">打开播放器时自动恢复上次歌曲播放</string>
+    <string name="settings_autoplay_headset_title">连接耳机 / 蓝牙后自动播放</string>
+    <string name="settings_autoplay_headset_summary">插入有线耳机或连上蓝牙音频设备时自动恢复播放</string>
+    <string name="settings_volume_skip_title">长按音量键切歌</string>
+    <string name="settings_volume_skip_summary">在前台界面长按音量加切换下一首，长按音量减切换上一首（短按仍调音量）</string>
+
+    <string name="action_share_song">分享音频文件</string>
+    <string name="share_song_chooser">分享音频到</string>
+    <string name="share_song_failed">无法分享该音频文件</string>
+    <string name="action_rename_song">重命名音频文件</string>
+    <string name="rename_song_title">重命名文件</string>
+    <string name="rename_song_hint">输入新文件名</string>
+    <string name="rename_song_ok">已重命名为：%s</string>
+    <string name="rename_song_failed">重命名失败（可能存在同名文件或缺少所有文件访问权限）</string>
+
 </resources>

@@ -35,6 +35,7 @@ public interface Parameters {
     void setSongID(long songID);
 
     boolean getSaveSongPos();
+    boolean getSaveFolderPos();
 
     int getSongPos();
     void setSongPos(int songPos);
@@ -45,6 +46,9 @@ public interface Parameters {
 
     Filter getFilter();
     void setFilter(Filter filter);
+
+    SongSortOrder getSongSortOrder();
+    void setSongSortOrder(SongSortOrder order);
 
     RepeatMode getRepeatMode();
     void setRepeatMode(RepeatMode repeatMode);
@@ -72,6 +76,9 @@ public interface Parameters {
     float getShakeThreshold();
 
     boolean getMediaButtonStartAppShake();
+    boolean getAutoPlayOnOpen();
+    boolean getAutoPlayOnHeadset();
+    boolean getVolumeKeySkip();
 
     boolean getVibrate();
 

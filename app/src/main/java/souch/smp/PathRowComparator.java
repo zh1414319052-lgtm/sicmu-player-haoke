@@ -1,6 +1,7 @@
 /*
  * SicMu Player - Lightweight music player for Android
  * Copyright (C) 2022  Mathieu Souchaud
+ * Copyright (C) 2026  Haoke Community Optimization
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -17,34 +18,63 @@
  */
 package souch.smp;
 
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.Set;
 
 public class PathRowComparator implements Comparator<Row> {
-    private boolean showFilename;
+    private final boolean showFilename;
+    private final SongSortOrder sortOrder;
+    private final Set<String> pinnedFolders;
     AlphaNumComparator alphaNumComparator;
 
     public PathRowComparator(boolean showFilename) {
+        this(showFilename, SongSortOrder.DEFAULT, Collections.emptySet());
+    }
+
+    public PathRowComparator(boolean showFilename, SongSortOrder sortOrder, Set<String> pinnedFolders) {
         this.showFilename = showFilename;
+        this.sortOrder = sortOrder != null ? sortOrder : SongSortOrder.DEFAULT;
+        this.pinnedFolders = pinnedFolders != null ? pinnedFolders : Collections.emptySet();
         alphaNumComparator = new AlphaNumComparator();
     }
 
     public int compare(Row first, Row second) {
-        // only Song has been added so far, so unchecked cast is ok
         RowSong a = (RowSong) first;
         RowSong b = (RowSong) second;
+
+        if (!pinnedFolders.isEmpty()) {
+            boolean aPinned = LibraryStateStore.isPathUnderAnyPinnedFolder(a.getParentFolderPath(), pinnedFolders);
+            boolean bPinned = LibraryStateStore.isPathUnderAnyPinnedFolder(b.getParentFolderPath(), pinnedFolders);
+            if (aPinned != bPinned) {
+                return aPinned ? -1 : 1;
+            }
+        }
+
         int cmp = a.getFolder().compareToIgnoreCase(b.getFolder());
         if (cmp == 0) {
+            if (sortOrder == SongSortOrder.NEWEST_FIRST) {
+                cmp = Long.compare(b.getDateModifiedSec(), a.getDateModifiedSec());
+                return cmp != 0 ? cmp : alphaNumComparator.compare(a.getFilename(), b.getFilename());
+            } else if (sortOrder == SongSortOrder.DURATION_DESC) {
+                cmp = Long.compare(b.getDurationMs(), a.getDurationMs());
+                return cmp != 0 ? cmp : alphaNumComparator.compare(a.getFilename(), b.getFilename());
+            } else if (sortOrder == SongSortOrder.FILENAME) {
+                return alphaNumComparator.compare(a.getFilename(), b.getFilename());
+            }
+
             cmp = a.getArtist().compareToIgnoreCase(b.getArtist());
             if (cmp == 0) {
-                if (!showFilename) {
+                if (!showFilename || sortOrder == SongSortOrder.TRACK) {
                     cmp = a.getAlbum().compareToIgnoreCase(b.getAlbum());
                     if (cmp == 0) {
                         cmp = a.getTrack() - b.getTrack();
                     }
-                }
-                else {
+                    if (cmp == 0) {
+                        cmp = a.getTitle().compareToIgnoreCase(b.getTitle());
+                    }
+                } else {
                     cmp = alphaNumComparator.compare(a.getFilename(), b.getFilename());
-                    //cmp = Path.getFilename(a.getPath()).compareToIgnoreCase(Path.getFilename(b.getPath()));
                 }
             }
         }
