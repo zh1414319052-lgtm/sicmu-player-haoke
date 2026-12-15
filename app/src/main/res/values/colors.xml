@@ -1,11 +1,48 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="Blood">#f30000</color>
-    <color name="DarkBlood">#c00000</color>
+    <!-- Vinyl Studio Accent -->
+    <color name="Blood">#E53935</color>
+    <color name="DarkBlood">#C62828</color>
     <color name="Blue">#0022dd</color>
-    <color name="White">#ffffffff</color>
-    <color name="Black">#ff000000</color>
-    <color name="LightBlack">#ff353535</color>
-    <color name="LightGrey">#ff666666</color>
-    <color name="LightWhite">#ffefefef</color>
+
+    <!-- Core Neutrals -->
+    <color name="White">#FFFFFFFF</color>
+    <color name="Black">#FF000000</color>
+    <color name="LightBlack">#FF353535</color>
+    <color name="LightGrey">#FF757B85</color>
+    <color name="LightWhite">#FFEFEFEF</color>
+
+    <!-- Refined Dark Vinyl (Blood) Palette -->
+    <color name="VinylDarkBg">#FF101114</color>
+    <color name="VinylDarkBar">#FF181A1F</color>
+    <color name="VinylDarkElevated">#FF1E2128</color>
+    <color name="VinylDarkVariant">#FF252932</color>
+    <color name="VinylDarkGroup">#FF1A1D24</color>
+    <color name="VinylDarkGroup2nd">#FF14161B</color>
+    <color name="VinylDarkPlayingBg">#FF291618</color>
+    <color name="VinylDarkDivider">#FF2A2E37</color>
+    <color name="VinylDarkTextPrimary">#FFF2F4F7</color>
+    <color name="VinylDarkTextSecondary">#FF9BA3B0</color>
+
+    <!-- Refined Midnight Dark (Night) Palette -->
+    <color name="NightBg">#FF0A0B0E</color>
+    <color name="NightBar">#FF12141A</color>
+    <color name="NightElevated">#FF171A21</color>
+    <color name="NightVariant">#FF1F232C</color>
+    <color name="NightGroup">#FF151820</color>
+    <color name="NightPlayingBg">#FF1E2430</color>
+    <color name="NightAccent">#FFE8ECF4</color>
+    <color name="NightDivider">#FF242833</color>
+
+    <!-- Refined Clean Light (Studio Paper) Palette -->
+    <color name="LightCanvas">#FFF7F6F3</color>
+    <color name="LightBar">#FFFFFFFF</color>
+    <color name="LightElevated">#FFFFFFFF</color>
+    <color name="LightVariant">#FFEEECE6</color>
+    <color name="LightGroup">#FFEFEDE7</color>
+    <color name="LightGroup2nd">#FFF8F7F4</color>
+    <color name="LightPlayingBg">#FFFCEAE9</color>
+    <color name="LightDivider">#FFE2DFD7</color>
+    <color name="LightTextPrimary">#FF181A1F</color>
+    <color name="LightTextSecondary">#FF5E6572</color>
 </resources>

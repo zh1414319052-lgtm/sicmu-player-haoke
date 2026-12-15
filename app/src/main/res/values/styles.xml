@@ -2,6 +2,7 @@
 <!--
   SicMu Player - Lightweight music player for Android
   Copyright (C) 2015  Mathieu Souchaud
+  Copyright (C) 2026  Haoke Community Optimization
 
   This program is free software: you can redistribute it and/or modify
   it under the terms of the GNU General Public License as published by
@@ -18,69 +19,161 @@
 -->
 <resources>
 
-    <!-- Base application theme. -->
+    <!-- Midnight Dark theme -->
     <style name="Theme.AppThemeDark" parent="Theme.AppCompat.NoActionBar">
-        <!-- Customize your theme here. @android:style/Theme.Black.NoTitleBar -->
+        <item name="android:windowBackground">@color/NightBg</item>
         <item name="android:seekBarStyle">@style/SeekBarAppTheme</item>
-        <item name="colorPrimary">@color/Black</item>
-        <item name="colorOnPrimary">@color/White</item>
+        <item name="colorPrimary">@color/NightBg</item>
+        <item name="colorPrimaryDark">@color/NightBar</item>
+        <item name="colorOnPrimary">@color/NightAccent</item>
+        <item name="colorAccent">@color/NightAccent</item>
 
-        <!-- useful especially for preference -->
-        <item name="colorAccent">?attr/colorOnPrimary</item>
+        <item name="colorSurfaceBar">@color/NightBar</item>
+        <item name="colorSurfaceElevated">@color/NightElevated</item>
+        <item name="colorSurfaceVariant">@color/NightVariant</item>
+        <item name="colorDivider">@color/NightDivider</item>
 
-        <item name="colorActionBtn">?attr/colorOnPrimary</item>
-        <item name="colorRatingOn">?attr/colorOnPrimary</item>
+        <item name="colorActionBtn">@color/NightAccent</item>
+        <item name="colorRatingOn">@color/NightAccent</item>
         <item name="colorRatingOff">@color/LightGrey</item>
-        <item name="colorTrackLooperOn">?attr/colorOnPrimary</item>
+        <item name="colorTrackLooperOn">@color/NightAccent</item>
         <item name="colorTrackLooperOff">@color/LightGrey</item>
-        <item name="colorTextPlaying">?attr/colorOnPrimary</item>
-        <item name="colorTextNotPlaying">@color/White</item>
+        <item name="colorTextPlaying">@color/NightAccent</item>
+        <item name="colorTextNotPlaying">@color/VinylDarkTextPrimary</item>
+        <item name="colorTextSecondary">@color/VinylDarkTextSecondary</item>
 
-        <item name="colorRowGroup">@color/LightBlack</item>
-        <item name="colorRowGroup2nd">?attr/colorPrimary</item>
-        <item name="colorRowSong">?attr/colorPrimary</item>
+        <item name="colorRowGroup">@color/NightGroup</item>
+        <item name="colorRowGroup2nd">@color/NightBg</item>
+        <item name="colorRowSong">@color/NightBg</item>
+        <item name="colorRowPlayingBg">@color/NightPlayingBg</item>
 
         <item name="scrollbarThumb">@color/Blood</item>
     </style>
 
+    <!-- Dark Vinyl (Red Accent) theme -->
     <style name="Theme.AppTheme" parent="Theme.AppThemeDark">
+        <item name="android:windowBackground">@color/VinylDarkBg</item>
+        <item name="colorPrimary">@color/VinylDarkBg</item>
+        <item name="colorPrimaryDark">@color/VinylDarkBar</item>
         <item name="colorOnPrimary">@color/Blood</item>
+        <item name="colorAccent">@color/Blood</item>
+
+        <item name="colorSurfaceBar">@color/VinylDarkBar</item>
+        <item name="colorSurfaceElevated">@color/VinylDarkElevated</item>
+        <item name="colorSurfaceVariant">@color/VinylDarkVariant</item>
+        <item name="colorDivider">@color/VinylDarkDivider</item>
+
+        <item name="colorActionBtn">@color/VinylDarkTextPrimary</item>
+        <item name="colorRatingOn">@color/Blood</item>
+        <item name="colorTrackLooperOn">@color/Blood</item>
+        <item name="colorTextPlaying">@color/Blood</item>
+
+        <item name="colorRowGroup">@color/VinylDarkGroup</item>
+        <item name="colorRowGroup2nd">@color/VinylDarkGroup2nd</item>
+        <item name="colorRowSong">@color/VinylDarkBg</item>
+        <item name="colorRowPlayingBg">@color/VinylDarkPlayingBg</item>
     </style>
 
+    <!-- Clean Light (Studio Paper + Vinyl Red Accent) theme -->
     <style name="Theme.AppThemeLight" parent="Theme.AppCompat.Light.NoActionBar">
-        <!-- Customize your theme here. @android:style/Theme.Black.NoTitleBar -->
+        <item name="android:windowBackground">@color/LightCanvas</item>
         <item name="android:seekBarStyle">@style/SeekBarAppTheme</item>
-        <item name="colorPrimary">@color/White</item>
-        <item name="colorOnPrimary">@color/Black</item>
+        <item name="colorPrimary">@color/LightCanvas</item>
+        <item name="colorPrimaryDark">@color/LightBar</item>
+        <item name="colorOnPrimary">@color/DarkBlood</item>
+        <item name="colorAccent">@color/DarkBlood</item>
 
-        <!-- useful especially for preference -->
-        <item name="colorAccent">?attr/colorOnPrimary</item>
-        <item name="android:background">?attr/colorPrimary</item>
+        <item name="colorSurfaceBar">@color/LightBar</item>
+        <item name="colorSurfaceElevated">@color/LightElevated</item>
+        <item name="colorSurfaceVariant">@color/LightVariant</item>
+        <item name="colorDivider">@color/LightDivider</item>
 
-        <item name="colorActionBtn">?attr/colorOnPrimary</item>
-        <item name="colorRatingOn">?attr/colorOnPrimary</item>
+        <item name="colorActionBtn">@color/LightTextPrimary</item>
+        <item name="colorRatingOn">@color/DarkBlood</item>
         <item name="colorRatingOff">@color/LightGrey</item>
-        <item name="colorTrackLooperOn">?attr/colorOnPrimary</item>
+        <item name="colorTrackLooperOn">@color/DarkBlood</item>
         <item name="colorTrackLooperOff">@color/LightGrey</item>
-        <item name="colorTextPlaying">?attr/colorOnPrimary</item>
-        <item name="colorTextNotPlaying">@color/Black</item>
+        <item name="colorTextPlaying">@color/DarkBlood</item>
+        <item name="colorTextNotPlaying">@color/LightTextPrimary</item>
+        <item name="colorTextSecondary">@color/LightTextSecondary</item>
 
-        <item name="colorRowGroup">@color/LightWhite</item>
-        <item name="colorRowGroup2nd">?attr/colorPrimary</item>
-        <item name="colorRowSong">?attr/colorPrimary</item>
+        <item name="colorRowGroup">@color/LightGroup</item>
+        <item name="colorRowGroup2nd">@color/LightGroup2nd</item>
+        <item name="colorRowSong">@color/LightCanvas</item>
+        <item name="colorRowPlayingBg">@color/LightPlayingBg</item>
 
         <item name="scrollbarThumb">@color/DarkBlood</item>
     </style>
 
-    <style name="Theme.AppThemeWhite" parent="Theme.AppThemeLight">
+    <style name="Theme.AppThemeWhite" parent="Theme.AppThemeLight" />
+
+    <!-- Settings Activity themes (with proper ActionBar / Toolbar contrast) -->
+    <style name="SettingsThemeBlood" parent="Theme.AppCompat">
+        <item name="android:windowBackground">@color/VinylDarkBg</item>
+        <item name="colorPrimary">@color/VinylDarkBar</item>
+        <item name="colorPrimaryDark">@color/VinylDarkBg</item>
+        <item name="colorAccent">@color/Blood</item>
+        <item name="colorOnPrimary">@color/Blood</item>
+        <item name="colorSurfaceBar">@color/VinylDarkBar</item>
+        <item name="colorSurfaceElevated">@color/VinylDarkElevated</item>
+        <item name="colorSurfaceVariant">@color/VinylDarkVariant</item>
+        <item name="colorDivider">@color/VinylDarkDivider</item>
+        <item name="colorActionBtn">@color/VinylDarkTextPrimary</item>
+        <item name="colorRatingOn">@color/Blood</item>
+        <item name="colorRatingOff">@color/LightGrey</item>
+        <item name="colorTrackLooperOn">@color/Blood</item>
+        <item name="colorTrackLooperOff">@color/LightGrey</item>
+        <item name="colorTextPlaying">@color/Blood</item>
+        <item name="colorTextNotPlaying">@color/VinylDarkTextPrimary</item>
+        <item name="colorTextSecondary">@color/VinylDarkTextSecondary</item>
+        <item name="colorRowGroup">@color/VinylDarkGroup</item>
+        <item name="colorRowGroup2nd">@color/VinylDarkGroup2nd</item>
+        <item name="colorRowSong">@color/VinylDarkBg</item>
+        <item name="colorRowPlayingBg">@color/VinylDarkPlayingBg</item>
+        <item name="scrollbarThumb">@color/Blood</item>
+    </style>
+
+    <style name="SettingsThemeDark" parent="SettingsThemeBlood">
+        <item name="android:windowBackground">@color/NightBg</item>
+        <item name="colorPrimary">@color/NightBar</item>
+        <item name="colorPrimaryDark">@color/NightBg</item>
+        <item name="colorAccent">@color/NightAccent</item>
+        <item name="colorOnPrimary">@color/NightAccent</item>
+        <item name="colorActionBtn">@color/NightAccent</item>
+        <item name="colorRatingOn">@color/NightAccent</item>
+    </style>
+
+    <style name="SettingsThemeLight" parent="Theme.AppCompat.Light.DarkActionBar">
+        <item name="android:windowBackground">@color/LightCanvas</item>
+        <item name="colorPrimary">@color/DarkBlood</item>
+        <item name="colorPrimaryDark">@color/DarkBlood</item>
+        <item name="colorAccent">@color/DarkBlood</item>
+        <item name="colorOnPrimary">@color/DarkBlood</item>
+        <item name="colorSurfaceBar">@color/LightBar</item>
+        <item name="colorSurfaceElevated">@color/LightElevated</item>
+        <item name="colorSurfaceVariant">@color/LightVariant</item>
+        <item name="colorDivider">@color/LightDivider</item>
+        <item name="colorActionBtn">@color/LightTextPrimary</item>
+        <item name="colorRatingOn">@color/DarkBlood</item>
+        <item name="colorRatingOff">@color/LightGrey</item>
+        <item name="colorTrackLooperOn">@color/DarkBlood</item>
+        <item name="colorTrackLooperOff">@color/LightGrey</item>
+        <item name="colorTextPlaying">@color/DarkBlood</item>
+        <item name="colorTextNotPlaying">@color/LightTextPrimary</item>
+        <item name="colorTextSecondary">@color/LightTextSecondary</item>
+        <item name="colorRowGroup">@color/LightGroup</item>
+        <item name="colorRowGroup2nd">@color/LightGroup2nd</item>
+        <item name="colorRowSong">@color/LightCanvas</item>
+        <item name="colorRowPlayingBg">@color/LightPlayingBg</item>
+        <item name="scrollbarThumb">@color/DarkBlood</item>
     </style>
 
     <style name="BottomButton" parent="android:Widget">
-        <item name="android:background">@null</item>
-        <item name="android:paddingBottom">5dp</item>
-        <item name="android:paddingTop">5dp</item>
-        <item name="android:paddingLeft">10dp</item>
-        <item name="android:paddingRight">10dp</item>
+        <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
+        <item name="android:paddingBottom">6dp</item>
+        <item name="android:paddingTop">6dp</item>
+        <item name="android:paddingLeft">8dp</item>
+        <item name="android:paddingRight">8dp</item>
     </style>
 
     <style name="SeekBarAppTheme" parent="Widget.AppCompat.SeekBar">
@@ -90,9 +183,8 @@
         <item name="android:maxHeight">13dip</item>
         <item name="android:thumb">@drawable/seekbar_control_selector_holo_light</item>
         <item name="android:thumbOffset">16dip</item>
-        <item name="android:paddingLeft">16dip</item>
-        <item name="android:paddingRight">16dip</item>
-        <item name="android:color">?attr/colorPrimary</item>
+        <item name="android:paddingLeft">14dip</item>
+        <item name="android:paddingRight">14dip</item>
     </style>
 
 </resources>

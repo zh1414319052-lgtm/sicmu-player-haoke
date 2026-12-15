@@ -1,0 +1,367 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SicMu Player - Lightweight music player for Android
+  Copyright (C) 2015  Mathieu Souchaud
+  Copyright (C) 2026  Haoke Community Optimization
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with this program.  If not, see <http://www.gnu.org/licenses/>.
+-->
+<resources tools:ignore="MissingTranslation" xmlns:tools="http://schemas.android.com/tools">
+
+    <string name="app_name">西克穆文件夹音乐播放器</string>
+    <string name="settings_version">2.4-haoke.1</string>
+
+    <string name="permission_needed">需要音频读取权限才能浏览并播放手机中的本地音乐文件夹。</string>
+    <string name="permission_grant_action">授予音频权限</string>
+    <string name="permission_all_files_title">所有文件访问权限（可选）</string>
+    <string name="permission_all_files_summary_granted">已授予：支持将星级写入音频标签并直接删除文件</string>
+    <string name="permission_all_files_summary_denied">Android 11+ 可选项：仅写入 ID3 星级或删除文件时需要</string>
+    <string name="permission_all_files_dialog_title">需要所有文件访问权限</string>
+    <string name="permission_all_files_dialog_message">在 Android 11 及以上系统中，向音频文件写入星级标签或直接删除本地文件需要“所有文件访问权限”。普通浏览与听歌无需此权限。现在前往系统设置开启吗？</string>
+    <string name="permission_all_files_open_settings">前往设置</string>
+
+    <string name="empty_library_title">未发现本地音频文件</string>
+    <string name="empty_library_subtitle">可点击重新扫描，或在设置中开启“包含全部音频”以加载录音、播客与有声书。</string>
+    <string name="empty_library_rescan">重新扫描曲库</string>
+    <string name="empty_library_include_all">包含全部音频</string>
+
+    <string name="search_hint">搜索歌名、文件名、歌手或文件夹…</string>
+    <string name="search_button_desc">搜索曲库</string>
+    <string name="search_clear_desc">清空搜索</string>
+    <string name="search_close_desc">关闭搜索</string>
+    <string name="search_result_count">找到 %d 首</string>
+    <string name="search_no_results">未找到匹配的音频</string>
+
+    <string name="label_sort">排序</string>
+    <string name="label_font">字号</string>
+    <string name="label_repeat">循环</string>
+    <string name="label_shuffle">随机</string>
+    <string name="label_rating">评分</string>
+    <string name="label_settings">设置</string>
+    <string name="label_play_pause">播放 / 暂停</string>
+    <string name="label_prev">上一首（长按：上一文件夹）</string>
+    <string name="label_next">下一首（长按：下一文件夹）</string>
+    <string name="label_locate">定位当前曲（长按：折叠全部）</string>
+    <string name="label_more">更多工具</string>
+    <string name="label_details">展开或收起封面与歌曲详情</string>
+    <string name="label_seek_bar_toggle">展开或收起快进与 A-B 循环栏</string>
+    <string name="label_ab_loop">A-B 区间循环</string>
+    <string name="label_rewind_20">快退 20 秒</string>
+    <string name="label_rewind_5">快退 5 秒</string>
+    <string name="label_forward_5">快进 5 秒</string>
+    <string name="label_forward_20">快进 20 秒</string>
+    <string name="seek_20s">20秒</string>
+    <string name="seek_5s">5秒</string>
+
+    <string name="action_settings">打开设置</string>
+    <string name="advanced_settings_title">高级设置</string>
+    <string name="action_shake_disabled">摇动切歌：关</string>
+    <string name="action_shake_enabled">摇动切歌：开</string>
+
+    <string name="action_sort_folder">平铺文件夹</string>
+    <string name="action_sort_artist">艺术家与专辑</string>
+    <string name="action_sort_tree">文件夹目录树</string>
+    <string name="action_sort_by">排序方式</string>
+    <string name="action_sort">曲库排序方式</string>
+
+    <string name="action_music_mode">播放模式</string>
+    <string name="action_edit_mode">编辑模式</string>
+
+    <string name="ic_action_edit_folder">文件夹：%s</string>
+    <string name="ic_action_edit_song">歌曲：%s</string>
+
+    <string name="action_rate_group">批量评分（保留已有评分）</string>
+    <string name="action_rate_group_overwrite">批量评分（覆盖全部歌曲）</string>
+    <string name="action_rate_song">给歌曲评分</string>
+    <string name="action_locate_in_tree">在目录树中定位</string>
+
+    <string name="action_rescan">重新扫描该文件夹</string>
+    <string name="start_rescan">开始扫描：</string>
+    <string name="rescanned">扫描完成：</string>
+
+    <string name="action_delete_song">删除音频文件</string>
+    <string name="action_ask_delete_song">确定要从手机存储中永久删除 %s 吗？</string>
+    <string name="action_delete_song_ok">已删除：%s</string>
+    <string name="action_delete_song_nok">删除失败：%s</string>
+
+    <string name="action_min_rating">最低评分筛选</string>
+    <string name="action_set_rating_folder">设置文件夹评分：%s</string>
+    <string name="action_set_rating_song">设置歌曲评分：%s</string>
+    <string name="action_set_rating_song_failed">已有评分任务正在执行，请稍后再试</string>
+
+    <string name="songs_have_been_rated">已更新 %d 首歌曲评分</string>
+    <string name="current_rating_idx">当前</string>
+
+    <string name="uninitialized_default_rating">未评分歌曲的默认星级</string>
+    <string-array name="uninitialized_default_rating_values">
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+    </string-array>
+    <string-array name="uninitialized_default_rating_entries">
+        <item>1 星</item>
+        <item>2 星</item>
+        <item>3 星</item>
+        <item>4 星</item>
+        <item>5 星</item>
+    </string-array>
+
+    <string name="action_play">播放</string>
+    <string name="action_pause">暂停</string>
+    <string name="action_next">下一首</string>
+    <string name="action_prev">上一首</string>
+
+    <string name="show_song_details">歌曲详情</string>
+    <string name="popup_song_info_title">歌曲详情</string>
+    <string name="popup_song_artist">艺术家：%s</string>
+    <string name="popup_song_album">专辑：%s</string>
+    <string name="popup_song_title">标题：%s</string>
+    <string name="popup_song_filename">文件名：%s</string>
+    <string name="popup_song_duration">时长：%s</string>
+    <string name="popup_song_track">曲号：%s</string>
+    <string name="popup_song_year">年份：%s</string>
+    <string name="popup_song_rating">评分：%s</string>
+    <string name="popup_song_mime">格式：%s</string>
+    <string name="popup_song_path">路径：%s</string>
+    <string name="popup_song_rating_unset">未评分</string>
+    <string name="popup_song_year_unknown">未知</string>
+    <string name="popup_song_track_unknown">无</string>
+
+    <string name="app_playing">西克穆播放中</string>
+    <string name="notification_channel_name">音乐播放控制</string>
+    <string name="notification_channel_desc">播放音频时显示的通知栏媒体控制</string>
+
+    <string name="explain_playback_speed">点按选择倍速，也可上下或左右滑动微调</string>
+    <string name="playback_speed_dialog_title">选择播放倍速</string>
+    <string name="playback_speed_toast">当前倍速：%s</string>
+    <string name="playback_speed_unsupported">变速播放需要 Android 6.0 及以上系统</string>
+    <string name="shuffle_enabled_toast">随机播放：已开启</string>
+    <string name="shuffle_disabled_toast">随机播放：已关闭</string>
+    <string name="track_looper_set_a">A-B 循环：已设定起点 A（%s）</string>
+    <string name="track_looper_set_ab">A-B 循环：%1$s – %2$s</string>
+    <string name="track_looper_invalid_range">终点 B 必须晚于起点 A</string>
+    <string name="track_looper_off">A-B 循环：已关闭</string>
+    <string name="playback_error">无法播放该音频文件</string>
+    <string name="open_file_failed">无法打开音频文件：%s</string>
+
+    <string name="focus_error">无法获取音频焦点</string>
+    <string name="settings_title">设置</string>
+
+    <string name="action_fold">折叠</string>
+    <string name="action_unfold">展开</string>
+
+    <string name="settings_theme_title_free">主题（仅专业版可用）</string>
+    <string name="settings_theme_title">界面主题</string>
+    <string-array name="settings_theme_entries">
+        <item>暗红黑胶</item>
+        <item>深邃暗夜</item>
+        <item>纯净浅白</item>
+        <item>跟随系统深浅</item>
+    </string-array>
+    <string-array name="settings_theme_values">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+    </string-array>
+
+    <string name="settings_song_view">曲库与文件夹树</string>
+    <string name="settings_fold_title">启动时文件夹折叠状态</string>
+    <string-array name="settings_fold_entries">
+        <item>默认折叠</item>
+        <item>默认展开</item>
+    </string-array>
+    <string-array name="settings_fold_values">
+        <item>0</item>
+        <item>1</item>
+    </string-array>
+    <string name="settings_unfold_subgroup">展开全部分支</string>
+    <string name="settings_unfold_subgroup_summary">开启后，点击文件夹将一次性展开其所有子目录和歌曲。</string>
+    <string name="settings_unfold_subgroup_threshold">自动展开子目录阈值</string>
+    <string name="settings_unfold_subgroup_threshold_default">18</string>
+    <string name="settings_unfold_subgroup_threshold_summary">当分组歌曲少于 %d 首时自动展开子目录</string>
+
+    <string name="settings_sleep_timer">定时停止播放</string>
+    <string name="settings_sleep_timer_start">启动定时停止</string>
+    <string name="settings_sleep_timer_stop">取消定时停止</string>
+    <string name="settings_sleep_timer_delay">定时停止时长（分钟）</string>
+    <string name="settings_sleep_timer_remaining">将于 %s 自动暂停播放</string>
+    <string name="settings_sleep_timer_delay_wrong">定时时长必须为正整数</string>
+
+    <string name="settings_song_view_font">显示与字号</string>
+    <string name="settings_text_size_choosed">启用大号字体</string>
+    <string name="settings_text_size_choosed_default">false</string>
+    <string name="settings_text_size">字体大小：</string>
+    <string name="settings_text_size_small">标准</string>
+    <string name="settings_text_size_bold">大号</string>
+    <string name="settings_text_size_regular">标准字号大小</string>
+    <string name="settings_text_size_regular_default">15</string>
+    <string name="settings_text_size_big">大号字号大小</string>
+    <string name="settings_text_size_big_default">19</string>
+    <string name="settings_text_size_ratio">文件夹与歌曲字号比例</string>
+    <string name="settings_text_size_ratio_default">1.1</string>
+    <string name="settings_wrap_titles">长歌名 / 文件名自动换行</string>
+    <string name="settings_wrap_titles_summary">最多分 2 行完整展示长文件名，放大字号也不易提前截断</string>
+
+    <string name="settings_ratings_not_written_title">待同步评分记录</string>
+    <string name="settings_ratings_not_written">查看尚未写入音频标签的评分</string>
+    <string name="settings_ratings_are_in_sync">所有歌曲评分均已同步写入文件</string>
+
+    <string name="settings_rescan_title">重新扫描媒体库</string>
+    <string name="settings_rescan">扫描存储中新增或删除的音频文件</string>
+    <string name="settings_rescan_disabled">Android 4.4 及以上系统已禁用旧版广播扫描。</string>
+    <string name="settings_rescan_triggered">已开始扫描本地音频…</string>
+    <string name="settings_rescan_storage">正在扫描：%s</string>
+    <string name="settings_rescan_finished">媒体扫描完成，正在刷新曲库…</string>
+    <string name="settings_rescan_purge">文件（%s）已不存在，是否从媒体库中清理该条目？</string>
+
+    <string name="settings_media_button_start_app_title">媒体键自动唤醒播放</string>
+    <string name="settings_media_button_start_app">应用关闭时，允许耳机或蓝牙媒体键自动启动播放。</string>
+
+    <string name="settings_autoscroll">切歌时自动滚动定位</string>
+    <string name="settings_autoscroll_summary">切换到下一首歌曲时自动展开对应文件夹并滚动居中</string>
+
+    <string name="settings_songpos_title">记住上次播放进度</string>
+    <string name="settings_songpos">重新打开播放器时从上次暂停的位置继续播放。</string>
+
+    <string name="settings_shuffle_title">随机播放</string>
+    <string name="settings_shuffle">随机选择下一首播放的歌曲</string>
+
+    <string name="settings_scrobble_title">播放记录同步（Scrobble）</string>
+    <string name="settings_scrobble">将播放曲目同步至 Last.fm 或 Libre.fm（需已安装 Scrobble Droid 或 Simple Last.fm Scrobbler）</string>
+
+    <string name="settings_vibrate_title">触控震动反馈</string>
+    <string name="settings_vibrate">点按播放按钮或歌曲列表时提供轻触震动。</string>
+
+    <string name="settings_root_folder">音乐根目录</string>
+    <string name="settings_root_folder_summary">设备上不存在该目录：%s</string>
+    <string name="settings_root_folder_filter">仅扫描根目录内的音频</string>
+    <string name="settings_root_folder_filter_summary">开启后只加载上方根目录内的音频；关闭时根目录仅用于隐藏路径前缀</string>
+    <string name="settings_include_all_audio">包含全部音频（录音 / 有声书）</string>
+    <string name="settings_include_all_audio_summary">同时显示录音机、播客、有声书等未被系统标记为音乐的音频</string>
+
+    <string name="settings_accelerometer">摇一摇切歌</string>
+    <string name="settings_accelerometer_summary">摇动手机自动切换到下一首歌曲。</string>
+    <string name="settings_accelerometer_threshold">摇动灵敏度阈值</string>
+    <string name="settings_default_shake_threshold">100</string>
+    <string name="settings_no_accelerometer">当前设备无加速度传感器，摇动切歌已禁用。</string>
+
+    <string name="settings_rating">启用星级评分</string>
+    <string name="settings_rating_summary">显示并按 ID3 星级筛选歌曲（关闭可略微降低耗电）</string>
+    <string name="settings_min_rating">最低评分</string>
+
+    <string name="settings_help">使用帮助与手势说明</string>
+    <string name="settings_help_summary">了解文件夹目录树、长按快捷操作与隐藏功能</string>
+
+    <string name="help_start_song">播放歌曲</string>
+    <string name="help_start_song_summary">点击目录树中的任意歌曲即可立即播放。</string>
+    <string name="help_start_group">从文件夹直接播放</string>
+    <string name="help_start_group_summary">长按文件夹或分组并选择“播放”，从第一首歌曲开始播放。</string>
+    <string name="help_next_group">切换上一 / 下一文件夹</string>
+    <string name="help_next_group_summary">长按“下一首”或“上一首”按钮可直接跳转到下一或上一文件夹。</string>
+    <string name="help_unfold_group">展开 / 折叠文件夹</string>
+    <string name="help_unfold_group_summary">点击任意文件夹或专辑标题即可展开或折叠该分支。</string>
+    <string name="help_scroll">一键定位当前歌曲</string>
+    <string name="help_scroll_summary">点按底栏定位按钮可自动展开并滚动至当前歌曲；长按可折叠其余所有分支。</string>
+    <string name="help_lock">前台保持亮屏不锁屏</string>
+    <string name="help_lock_summary">仅在播放器位于前台时生效（部分系统可能限制此能力）。</string>
+    <string name="help_root_folders">根目录与范围筛选</string>
+    <string name="help_root_folders_summary">可在设置中配置根目录（多路径用英文分号 ; 分隔）。默认仅隐藏前缀，开启“仅扫描根目录内的音频”可限定曲库范围。</string>
+    <string name="help_background">后台继续播放</string>
+    <string name="help_background_summary">播放音乐时按返回键或主屏幕键可转入后台继续播放，并在通知栏控制。</string>
+    <string name="help_quit">退出应用</string>
+    <string name="help_quit_summary">暂停状态下按返回键将退出界面并释放播放资源。</string>
+    <string name="help_stop">空闲驻留</string>
+    <string name="help_stop_summary">未播放时后台服务保持轻量状态，系统内存紧张时自动回收。</string>
+    <string name="help_mediabutton">耳机、手环与车载蓝牙控制</string>
+    <string name="help_mediabutton_summary">支持蓝牙耳机、手环及车载主机控制播放/暂停、上下曲并同步曲目信息。</string>
+    <string name="help_mediabutton_autostart">媒体键自动唤醒</string>
+    <string name="help_mediabutton_autostart_summary">应用关闭时按耳机媒体键可自动恢复播放，可在设置中随时关闭。</string>
+    <string name="help_details_menu">封面大图与歌曲详情</string>
+    <string name="help_details_menu_summary">点击左上角黑胶图标可展开封面、曲目信息与星级；左右滑动封面可浏览同目录图片。</string>
+    <string name="help_seek_menu">快进、倍速与 A-B 区间循环</string>
+    <string name="help_seek_menu_summary">点击右上角总时长可展开 ±5 秒 / ±20 秒快进退、倍速选择与 A-B 区间循环控制。</string>
+    <string name="help_donate">连续点击捐赠入口 3 次即可永久关闭偶发提示。</string>
+    <string name="help_context_menu">长按快捷菜单</string>
+    <string name="help_context_menu_summary">长按列表中的任意文件夹或歌曲，可评分、查看完整详情、重新扫描或删除文件。</string>
+
+    <string name="settings_misc">播放与系统</string>
+    <string name="settings_about">关于本软件</string>
+    <string name="settings_about_summary">版本信息、上游开源归属、许可证与浩科工具站</string>
+
+    <string name="settings_edition_title">社区优化版说明</string>
+    <string name="settings_edition_summary">基于 SicMu Player (souch/SMP) 开源项目 · 浩科社区体验优化版本</string>
+    <string name="settings_haoke_tools_title">浩科工具站</string>
+    <string name="settings_haoke_tools_summary">https://haoke.org</string>
+    <string name="open_browser_failed">未找到可用的外部浏览器打开该链接。</string>
+
+    <string name="settings_version_title">版本号</string>
+    <string name="settings_author_title">原作者</string>
+    <string name="settings_author">Mathieu Souchaud</string>
+    <string name="settings_source_title">上游源码仓库</string>
+    <string name="settings_source">https://gitlab.com/souch/SMP</string>
+    <string name="settings_licence_title">开源许可证</string>
+    <string name="settings_licence">GNU GPLv3</string>
+    <string name="donate_title">支持原作者</string>
+    <string name="save_backup_title">导出星级评分备份</string>
+    <string name="save_backup_summary">将歌曲星级评分导出为 ZIP 备份文件</string>
+    <string name="load_backup_title">导入星级评分备份</string>
+    <string name="load_backup_summary">从 ZIP 备份文件恢复歌曲星级评分</string>
+    <string name="backup_save_success">星级备份已保存</string>
+    <string name="backup_save_failed">保存星级备份失败</string>
+    <string name="backup_restore_success">星级备份已恢复（更新 %d 首歌曲）</string>
+    <string name="backup_restore_failed">恢复星级备份失败</string>
+    <string name="donate_summary">如果你喜欢 SicMu Player，欢迎向原作者表达支持！</string>
+    <string name="buy_pro_summary">如果你喜欢 SicMu Player，欢迎向原作者表达支持！</string>
+    <string name="show_donate_disabled">已关闭捐赠提示</string>
+    <string name="close">关闭</string>
+
+    <string name="changelogs_title">更新日志</string>
+    <string name="changelogs_header">版本更新说明</string>
+
+    <string name="settings_thanks">特别鸣谢</string>
+    <string name="settings_thanks_icons">图标素材</string>
+    <string name="settings_thanks_icons_summary">Daniele De Santis &amp; WPZOOM（来自 iconfinder.com）</string>
+    <string name="settings_thanks_doc">参考教程</string>
+    <string name="settings_thanks_doc_summary">Sue Smith（Android 音乐播放器开发教程）</string>
+    <string name="settings_thanks_i15n">多语言翻译</string>
+    <string name="settings_thanks_i15n_summary">Mladen Pejaković（塞尔维亚语）、Jerônimo Cordoni Pellegrini（葡萄牙语）、Mehmet Gülmen（土耳其语）、浩科社区（简体中文）</string>
+    <string name="settings_locked">允许自动锁屏</string>
+    <string name="settings_unlocked">前台禁止锁屏</string>
+
+    <string name="settings_show_filename">直接显示真实文件名</string>
+    <string name="settings_show_filename_summary">按真实音频文件名（如 01_曲目.flac）显示与排序，而非 ID3 标题</string>
+
+    <string name="settings_show_remaining_time">显示剩余时长</string>
+    <string name="settings_show_remaining_time_summary">顶部时间改为倒计时剩余时长，而非已播放时长</string>
+
+    <string name="settings_hide_navigation_bar">自动隐藏系统导航栏</string>
+    <string name="settings_hide_navigation_bar_summary">隐藏底部系统导航栏以腾出更多列表显示空间</string>
+
+    <string name="settings_show_group_total_time">显示文件夹总时长</string>
+    <string name="settings_show_group_total_time_summary">折叠文件夹右侧显示总播放时长，而非歌曲数量</string>
+
+    <string name="action_repeat_title">循环与播放模式</string>
+    <string name="action_repeat_all">全部列表循环</string>
+    <string name="action_repeat_one">单曲循环</string>
+    <string name="action_repeat_group">当前文件夹循环</string>
+    <string name="action_repeat_not">播完当前文件夹后停止</string>
+    <string name="action_stop_at_end_of_track">播完当前单曲后停止</string>
+
+    <string name="enabled">已开启</string>
+    <string name="disabled">已关闭</string>
+
+</resources>

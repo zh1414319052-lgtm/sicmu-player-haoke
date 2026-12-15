@@ -1,6 +1,7 @@
 /*
  * SicMu Player - Lightweight music player for Android
  * Copyright (C) 2022  Mathieu Souchaud
+ * Copyright (C) 2026  Haoke Community Optimization
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -18,11 +19,15 @@
 
 package souch.smp;
 
+import android.content.Context;
 import android.content.res.AssetManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.Html;
+import android.text.Spanned;
 import android.text.method.ScrollingMovementMethod;
 import android.util.Log;
+import android.view.View;
 import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.TextView;
@@ -30,79 +35,83 @@ import android.widget.TextView;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Collections;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 
 public class ChangelogsActivity extends AppCompatActivity {
-    private Button closeButton;
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(AppLocaleHelper.wrapContext(newBase));
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        Parameters params = new ParametersImpl(this);
+        setTheme(Theme.resolveThemeResId(this, params.getTheme()));
         super.onCreate(savedInstanceState);
 
         setContentView(R.layout.changelogs);
 
-        ImageView appButton = (ImageView) findViewById(R.id.app_button);
-        appButton.setBackgroundResource(R.drawable.ic_actionbar_launcher_anim);
-        findViewById(R.id.actions_bar).setOnClickListener(view -> {
-            finish();
+        View root = findViewById(R.id.changelogs_layout);
+        ViewCompat.setOnApplyWindowInsetsListener(root, (v, windowInsets) -> {
+            Insets bars = windowInsets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            return WindowInsetsCompat.CONSUMED;
         });
 
-        closeButton = findViewById(R.id.close_button);
-        closeButton.setOnClickListener(view -> {
-            finish();
-        });
+        ImageView appButton = findViewById(R.id.app_button);
+        appButton.setBackgroundResource(R.drawable.ic_actionbar_launcher_anim);
+        findViewById(R.id.actions_bar).setOnClickListener(view -> finish());
+
+        Button closeButton = findViewById(R.id.close_button);
+        closeButton.setOnClickListener(view -> finish());
 
         TextView changelogsTextview = findViewById(R.id.changelogs_text);
         changelogsTextview.setMovementMethod(new ScrollingMovementMethod());
-        changelogsTextview.setText(Html.fromHtml(getChangelogsHTMLText()));
+        String html = getChangelogsHTMLText();
+        Spanned spanned = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
+                ? Html.fromHtml(html, Html.FROM_HTML_MODE_LEGACY)
+                : Html.fromHtml(html);
+        changelogsTextview.setText(spanned);
     }
 
     public String getChangelogsHTMLText() {
-        String logText = new String();
-
-        Log.d("Changelogs", "loading logs");
+        StringBuilder logText = new StringBuilder();
         AssetManager assetManager = getAssets();
-        BufferedReader reader = null;
         final String changelogsAssetDir = "changelogs";
         try {
             String[] logs = assetManager.list(changelogsAssetDir);
-            Collections.reverse(Arrays.asList(logs));
+            if (logs == null) return "";
+            Arrays.sort(logs, Collections.reverseOrder());
 
-            for (String log: logs) {
-                Log.d("Changelogs", "loading log from file " + log);
+            for (String log : logs) {
                 final String logFilepath = changelogsAssetDir + "/" + log;
-                reader = new BufferedReader(new InputStreamReader(
-                        assetManager.open(logFilepath)));
-
-                boolean firstLine = true;
-                String mLine;
-                while ((mLine = reader.readLine()) != null) {
-                    if (firstLine)
-                        logText += "<b>" + mLine + "</b>";
-                    else
-                        logText += mLine;
-                    logText += "<br />";
-                    firstLine = false;
-                    // <small>yo</small>
-                }
-                logText += "<br />";
-            }
-        }
-        catch (IOException ioe) {
-            Log.w("Changelogs", "error listing log: " + ioe.toString());
-        }
-        finally {
-            if (reader != null) {
-                try {
-                    reader.close();
-                } catch (IOException e) {
-                    //log the exception
+                try (BufferedReader reader = new BufferedReader(
+                        new InputStreamReader(assetManager.open(logFilepath), StandardCharsets.UTF_8))) {
+                    boolean firstLine = true;
+                    String mLine;
+                    while ((mLine = reader.readLine()) != null) {
+                        if (firstLine) {
+                            logText.append("<b>").append(mLine).append("</b>");
+                        } else {
+                            logText.append(mLine);
+                        }
+                        logText.append("<br />");
+                        firstLine = false;
+                    }
+                    logText.append("<br />");
                 }
             }
+        } catch (IOException ioe) {
+            Log.w("Changelogs", "error listing log: " + ioe);
         }
-        return logText;
+        return logText.toString();
     }
 }

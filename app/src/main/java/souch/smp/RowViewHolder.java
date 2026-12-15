@@ -1,6 +1,7 @@
 /*
  * SicMu Player - Lightweight music player for Android
  * Copyright (C) 2015  Mathieu Souchaud
+ * Copyright (C) 2026  Haoke Community Optimization
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -20,20 +21,24 @@ package souch.smp;
 
 import android.view.View;
 import android.widget.ImageView;
-import android.widget.RelativeLayout;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 public class RowViewHolder {
     public RowViewHolder(View view) {
-        layout = (RelativeLayout) view.findViewById(R.id.song_layout);
-        text = (TextView) view.findViewById(R.id.song_title);
-        image = (ImageView) view.findViewById(R.id.curr_play);
-        duration = (TextView) view.findViewById(R.id.song_duration);
-        ratingStar = (ImageView) view.findViewById(R.id.rating_star);
+        layout = view.findViewById(R.id.song_layout);
+        playingBar = view.findViewById(R.id.curr_play_bar);
+        text = view.findViewById(R.id.song_title);
+        subtitle = view.findViewById(R.id.song_subtitle);
+        image = view.findViewById(R.id.curr_play);
+        duration = view.findViewById(R.id.song_duration);
+        ratingStar = view.findViewById(R.id.rating_star);
     }
 
-    public RelativeLayout layout;
+    public LinearLayout layout;
+    public View playingBar;
     public TextView text;
+    public TextView subtitle;
     public TextView duration;
     public ImageView image;
     public ImageView ratingStar;

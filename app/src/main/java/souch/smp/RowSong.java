@@ -1,6 +1,7 @@
 /*
  * SicMu Player - Lightweight music player for Android
  * Copyright (C) 2015  Mathieu Souchaud
+ * Copyright (C) 2026  Haoke Community Optimization
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -21,6 +22,7 @@ package souch.smp;
 import android.content.ContentUris;
 import android.content.Context;
 import android.content.res.Resources;
+import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Typeface;
@@ -30,14 +32,14 @@ import android.net.Uri;
 import android.os.Build;
 import android.provider.MediaStore;
 import android.support.v4.media.MediaMetadataCompat;
+import android.text.TextUtils;
 import android.util.Log;
 import android.util.Size;
 import android.util.TypedValue;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.ImageView;
-import android.widget.RelativeLayout;
 import android.widget.TextView;
-import android.database.Cursor;
 
 import org.jaudiotagger.audio.AudioFile;
 import org.jaudiotagger.audio.AudioFileIO;
@@ -46,6 +48,7 @@ import org.jaudiotagger.tag.Tag;
 
 import java.io.File;
 import java.io.FilenameFilter;
+import java.util.Arrays;
 
 public class RowSong extends Row {
     private long id;
@@ -57,29 +60,24 @@ public class RowSong extends Row {
     private int track;
     private int year;
     private String mime;
-    // RATING_NOT_INITIALIZED means we did not tried to read id3 rating
-    // actually 0 means not initialized too (we handle reading 0, but it is not very useful, cause
-    // we cannot set a rating of 0 star in the UI)
     public static final int RATING_NOT_INITIALIZED = -2;
-    // RATING_UNKNOWN means we did read id3 rating, but it was not set
     public static final int RATING_UNKNOWN = -1;
     private int rating;
-    // full filename
     private String path;
     private String filename;
-    // folder of the path (i.e. last folder containing the file's song)
     private String folder;
 
     private SongDAO songDAO;
-
     private Parameters params;
 
     protected static int textSize = 15;
 
-    // must be set outside before calling setText
+    // Theme colors configured by Main
     public static int normalSongTextColor;
+    public static int playingSongTextColor;
     public static int normalSongDurationTextColor;
     public static int backgroundSongColor;
+    public static int backgroundPlayingSongColor;
 
     public RowSong(SongDAO songDAO, int pos, int level, long songID, String songTitle, String songArtist, String songAlbum,
                    long durationMs, int songTrack, String songPath, long albumId, int year, String mime, Parameters params) {
@@ -91,84 +89,116 @@ public class RowSong extends Row {
         album = songAlbum;
         this.durationMs = durationMs;
         track = songTrack;
-//        // some songs are numbered from 1000, usually when there is 2 CD
-//        if (track > 1000 && track < 2000)
-//            track -= 1000;
-//        if (track > 2000 && track < 3000)
-//            track -= 2000;
-//        if (track > 3000 && track < 4000)
-//            track -= 3000;
         path = songPath;
-        File f = new File(path);
-        filename = f.getName();
+        filename = songPath != null ? new File(songPath).getName() : "";
         rating = RATING_NOT_INITIALIZED;
         this.albumId = albumId;
         this.year = year;
         this.mime = mime;
-        if(path != null) {
-            folder = Path.getFolder(path);
-        }
+        folder = songPath != null ? Path.getFolder(songPath) : ".";
         this.params = params;
     }
 
-    public long getID(){return id;}
-    public String getTitle(){return title;}
-    public int getYear(){return year;}
-    public String getMime(){return mime;}
-    public String getArtist(){return artist;}
-    public String getAlbum(){return album;}
-    public long getDurationMs(){return durationMs;}
-    public int getTrack(){return track;}
-    public String getPath(){return path;}
-    public String getFolder(){return folder;}
-    public long getAlbumId(){return albumId;}
-    public String getFilename() {return filename;}
+    public long getID() { return id; }
+    public String getTitle() { return title; }
+    public int getYear() { return year; }
+    public String getMime() { return mime; }
+    public String getArtist() { return artist; }
+    public String getAlbum() { return album; }
+    public long getDurationMs() { return durationMs; }
+    public int getTrack() { return track; }
+    public String getPath() { return path; }
+    public String getFolder() { return folder; }
+    public long getAlbumId() { return albumId; }
+    public String getFilename() { return filename; }
 
-    public String getBackupId() {return title + "_" + artist + "_" + album+ "_" + durationMs;}
+    public String getBackupId() { return title + "_" + artist + "_" + album + "_" + durationMs; }
 
     public void setView(RowViewHolder holder, Main main, int position) {
         super.setView(holder, main, position);
 
-        float factor = 1.5f;
-        if (main.getMusicSrv().getRows().isLastRow(position))
-            factor = 2f;
-        holder.layout.getLayoutParams().height = convertDpToPixels((int) (textSize * factor),
-                holder.layout.getResources());
+        MusicService srv = main != null ? main.getMusicSrv() : null;
+        Rows rows = srv != null ? srv.getRows() : null;
+        boolean isSearching = rows != null && rows.isSearching();
+        boolean isCurrent = rows != null && this == rows.getCurrSong();
 
-        setText(holder.text);
-        setDuration(holder.duration);
-        setCurrIcon(holder.image, main);
+        Resources res = holder.layout.getResources();
+        if (isSearching) {
+            int padH = convertDpToPixels(12, res);
+            int padV = convertDpToPixels(8, res);
+            holder.layout.setPadding(padH, padV, padH, padV);
+        }
+
+        ViewGroup.LayoutParams lp = holder.layout.getLayoutParams();
+        if (lp != null) {
+            lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+        }
+        int minHeightDp = Math.max(44, (int) (textSize * 2.5f));
+        if (rows != null && rows.isLastRow(position)) {
+            minHeightDp += 16;
+        }
+        holder.layout.setMinimumHeight(convertDpToPixels(minHeightDp, res));
+
+        setText(holder.text, isCurrent);
+        if (holder.subtitle != null) {
+            if (isSearching) {
+                StringBuilder sub = new StringBuilder();
+                if (artist != null && !artist.isEmpty() && !Rows.defaultStr.equals(artist) && !"<unknown>".equalsIgnoreCase(artist)) {
+                    sub.append(artist);
+                }
+                if (folder != null && !folder.isEmpty() && !".".equals(folder)) {
+                    if (sub.length() > 0) sub.append(" · ");
+                    sub.append(folder);
+                }
+                if (sub.length() > 0) {
+                    holder.subtitle.setText(sub.toString());
+                    holder.subtitle.setTextColor(normalSongDurationTextColor);
+                    holder.subtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, Math.max(11f, textSize * 0.78f));
+                    holder.subtitle.setVisibility(View.VISIBLE);
+                } else {
+                    holder.subtitle.setVisibility(View.GONE);
+                }
+            } else {
+                holder.subtitle.setVisibility(View.GONE);
+            }
+        }
+
+        setDuration(holder.duration, isCurrent);
+        setCurrIcon(holder.image, main, isCurrent);
+
+        if (holder.playingBar != null) {
+            holder.playingBar.setVisibility(isCurrent ? View.VISIBLE : View.INVISIBLE);
+        }
+
         if (MusicService.getEnableRating()) {
             holder.ratingStar.setVisibility(View.VISIBLE);
             holder.ratingStar.setImageResource(getDrawableStarFromRating());
-
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR1) {
-                RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) holder.duration.getLayoutParams();
-                // removeRule is not in sdk < 17
-                params.removeRule(RelativeLayout.ALIGN_PARENT_RIGHT);
-                holder.duration.setLayoutParams(params);
-            }
+        } else {
+            holder.ratingStar.setVisibility(View.GONE);
         }
-        else {
-            holder.ratingStar.setVisibility(View.INVISIBLE);
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR1) {
-                RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) holder.duration.getLayoutParams();
-                params.addRule(RelativeLayout.ALIGN_PARENT_RIGHT);
-                holder.duration.setLayoutParams(params);
-            }
-        }
-        setBackgroundColor(holder, backgroundSongColor);
+        setBackgroundColor(holder, isCurrent && backgroundPlayingSongColor != 0
+                ? backgroundPlayingSongColor : backgroundSongColor);
     }
 
-    private void setText(TextView text) {
+    private void setText(TextView text, boolean isCurrent) {
         text.setText(getText());
-        text.setTextColor(normalSongTextColor);
-        text.setTextSize(TypedValue.COMPLEX_UNIT_DIP, textSize);
+        text.setTextColor(isCurrent && playingSongTextColor != 0 ? playingSongTextColor : normalSongTextColor);
+        text.setTypeface(null, isCurrent ? Typeface.BOLD : typeface);
+        text.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSize);
+        if (params != null && params.getWrapTitles()) {
+            text.setSingleLine(false);
+            text.setMaxLines(2);
+            text.setEllipsize(TextUtils.TruncateAt.END);
+        } else {
+            text.setSingleLine(true);
+            text.setMaxLines(1);
+            text.setEllipsize(TextUtils.TruncateAt.END);
+        }
     }
 
     public String getText() {
-        if (params.getShowFilename())
+        if (params != null && params.getShowFilename())
             return filename;
         else if (track > 0)
             return track + ". " + title;
@@ -176,28 +206,26 @@ public class RowSong extends Row {
             return title;
     }
 
-    private void setDuration(TextView duration) {
-        duration.setText(msToMinutesStripSecondIfLongDuration(getDurationMs()) + getStringOffset());
-        duration.setTextColor(normalSongDurationTextColor);
-        duration.setTextSize(TypedValue.COMPLEX_UNIT_DIP, textSize);
-        duration.setTypeface(null, typeface);
-        /*
-        duration.setBackgroundColor(Color.argb(0x00, 0x0, 0x0, 0x0));
-        duration.setOnClickListener(null);
-        */
+    private void setDuration(TextView duration, boolean isCurrent) {
+        duration.setText(msToMinutesStripSecondIfLongDuration(getDurationMs()));
+        duration.setTextColor(isCurrent && playingSongTextColor != 0
+                ? playingSongTextColor : normalSongDurationTextColor);
+        duration.setTextSize(TypedValue.COMPLEX_UNIT_SP, Math.max(12f, textSize * 0.85f));
+        duration.setTypeface(null, isCurrent ? Typeface.BOLD : typeface);
     }
 
-    private void setCurrIcon(ImageView img, Main main) {
-        int currIcon = android.R.color.transparent;
-        if (this == main.getMusicSrv().getRows().getCurrSong()) {
-            if (main.getMusicSrv().playingLaunched())
-                currIcon = R.drawable.ic_curr_play;
-            else
-                currIcon = R.drawable.ic_curr_pause;
+    private void setCurrIcon(ImageView img, Main main, boolean isCurrent) {
+        if (isCurrent && main != null && main.getMusicSrv() != null) {
+            int currIcon = main.getMusicSrv().playingLaunched()
+                    ? R.drawable.ic_curr_play : R.drawable.ic_curr_pause;
+            img.setVisibility(View.VISIBLE);
+            img.setImageResource(currIcon);
+            img.setTag(currIcon);
+        } else {
+            img.setImageResource(android.R.color.transparent);
+            img.setVisibility(View.GONE);
+            img.setTag(android.R.color.transparent);
         }
-        img.setImageResource(currIcon);
-        // useful only for the tests
-        img.setTag(currIcon);
     }
 
     public String toString() {
@@ -206,40 +234,59 @@ public class RowSong extends Row {
                 msToMinutes(durationMs) + " track:" + track + " path: " + path;
     }
 
-    static public String msToMinutes(long durationMs, boolean showSeconds){
+    static public String msToMinutes(long durationMs, boolean showSeconds) {
+        if (durationMs < 0) durationMs = 0;
         long seconds = durationMs / 1000;
         long minutes = seconds / 60;
         if (showSeconds) {
             seconds = seconds % 60;
             return minutes + (seconds < 10 ? ":0" : ":") + seconds;
-        }
-        else {
+        } else {
             return String.valueOf(minutes);
         }
     }
+
     static public String msToMinutes(long durationMs) {
         return msToMinutes(durationMs, true);
     }
 
-    static public String msToMinutesStripSecondIfLongDuration(long durationMs){
-        return msToMinutes(durationMs, durationMs < 100*60*1000);
+    static public String msToMinutesStripSecondIfLongDuration(long durationMs) {
+        return msToMinutes(durationMs, durationMs < 100L * 60L * 1000L);
     }
 
     public boolean deleteFile(Context context) {
-        if ((new File(path)).delete()) {
-            // delete it from media store too
-            Uri uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id);
-            context.getContentResolver().delete(uri, null, null);
-
+        boolean deleted = false;
+        if (path != null) {
+            File file = new File(path);
+            if (file.exists()) {
+                deleted = file.delete();
+            }
+        }
+        Uri uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id);
+        if (deleted) {
+            try {
+                context.getContentResolver().delete(uri, null, null);
+            } catch (Exception e) {
+                Log.w("RowSong", "MediaStore delete failed: " + e.getMessage());
+            }
             return true;
+        } else {
+            try {
+                int rowsDeleted = context.getContentResolver().delete(uri, null, null);
+                if (rowsDeleted > 0) {
+                    return true;
+                }
+            } catch (Exception e) {
+                Log.w("RowSong", "ContentResolver delete failed: " + e.getMessage());
+            }
         }
         return false;
     }
 
     private int getScreenWidth() {
-        int width = Resources.getSystem().getDisplayMetrics().widthPixels;//displayMetrics.widthPixels;
-        if (width < 512)
-            width = 512;
+        int width = Resources.getSystem().getDisplayMetrics().widthPixels;
+        if (width < 512) width = 512;
+        if (width > 1024) width = 1024;
         return width;
     }
 
@@ -255,27 +302,19 @@ public class RowSong extends Row {
     }
 
     public interface LoadRatingCallbackInterface {
-        // @param someRatingChanged set to true if loadRating brings new RowSong's rating
-        // i.e. set to false if RowSong's rating did not change
         void ratingCallback(int rating, boolean ratingChanged);
     }
 
     public synchronized void loadRatingAsync(LoadRatingCallbackInterface ratingCallbackInterface) {
         if (rating != RowSong.RATING_NOT_INITIALIZED) {
             ratingCallbackInterface.ratingCallback(rating, false);
-        }
-        else {
-            Thread thread = new Thread() {
-                @Override
-                public void run() {
-                    Log.d("RowSong", "loadRating");
-                    boolean someRatingChanged = false;
-                    if (rating == RowSong.RATING_NOT_INITIALIZED && loadRating() > 0)
-                        someRatingChanged = true;
-                    ratingCallbackInterface.ratingCallback(rating, someRatingChanged);
-                }
-            };
-            thread.start();
+        } else {
+            new Thread(() -> {
+                boolean someRatingChanged = false;
+                if (rating == RowSong.RATING_NOT_INITIALIZED && loadRating() > 0)
+                    someRatingChanged = true;
+                ratingCallbackInterface.ratingCallback(rating, someRatingChanged);
+            }, "SicMuLoadRating").start();
         }
     }
 
@@ -283,69 +322,46 @@ public class RowSong extends Row {
         updateOrInsertSongOrm(songORM, true);
     }
 
-    // @param ratingSynchronized set to true if corresponding file has the rating property correctly set
     private void updateOrInsertSongOrm(SongORM songORM, boolean ratingSynchronized) {
+        if (songDAO == null || path == null) return;
         try {
             if (songORM != null) {
-                Log.d("RowSong", "Update songORM for path=" + path);
                 songORM.rating = rating;
-                songORM.lastModifiedMs = (new File(songORM.path)).lastModified();
+                songORM.lastModifiedMs = new File(songORM.path).lastModified();
                 songORM.ratingSynchronized = ratingSynchronized;
                 songDAO.update(songORM);
-            }
-            else {
-                Log.d("RowSong", "New songORM for path=" + path);
+            } else {
                 songDAO.insert(new SongORM(path, rating, ratingSynchronized));
             }
         } catch (Exception e) {
-            Log.w("RowSong", "Unable to update/insert songORM for path=" + path
-                    + " e=" + e.toString());
+            Log.w("RowSong", "Unable to update/insert songORM for path=" + path + " e=" + e);
         }
     }
 
     // ! must not be called from main thread !
     public synchronized int loadRating() {
-        // get rating is computed on demand cause it is slow
-        if (rating == RATING_NOT_INITIALIZED) {
-            // try to load rating from cache
-            long fileLastModifiedMs = 0;
-            SongORM songORM = songDAO.findByPath(path);
+        if (rating == RATING_NOT_INITIALIZED && path != null) {
+            SongORM songORM = songDAO != null ? songDAO.findByPath(path) : null;
             if (songORM != null) {
-                fileLastModifiedMs = (new File(songORM.path)).lastModified();
+                long fileLastModifiedMs = new File(songORM.path).lastModified();
                 if (fileLastModifiedMs <= songORM.lastModifiedMs) {
-                    //Log.d("RowSong", "Found songORM for path=" + path);
                     rating = songORM.rating;
-                }
-                else {
-                    Log.d("RowSong", "Found songORM for path=" + path + " but cache is obsolete");
                 }
             }
 
-            // cache miss, read the ID3
             if (rating == RATING_NOT_INITIALIZED) {
                 try {
                     AudioFile audioFile = AudioFileIO.read(new File(path));
                     Tag tag = audioFile.getTag();
-                    if (tag != null) {
-                        if (tag.hasField(FieldKey.RATING)) {
-                            rating = convertToRating0to5(tag.getFirst(FieldKey.RATING));
-                            Log.d("RowSong", "song rating " + path + " = " + rating);
-                        } else {
-                            Log.d("RowSong", "song rating " + path + " rating not available");
-                        }
-                    } else {
-                        Log.d("RowSong", "song rating " + path + " tag not available");
+                    if (tag != null && tag.hasField(FieldKey.RATING)) {
+                        rating = convertToRating0to5(tag.getFirst(FieldKey.RATING));
                     }
-                    if (rating < 0)
+                    if (rating < 0) {
                         rating = RATING_UNKNOWN;
-
+                    }
                     updateOrInsertSongOrm(songORM);
                 } catch (Exception e) {
-                    Log.w("RowSong", "Unable to get rating of song " + path +
-                            ". Exception msg: " + e.getClass() + " - " + e.getMessage());
-                    // if id3tag read failed we do not update or create an entry in the database
-                    // that means, the database will not be used as cached and
-                    // if several files can not be read : that will slow down the app
+                    Log.w("RowSong", "Unable to get rating of song " + path + ": " + e.getMessage());
                 }
             }
         }
@@ -353,7 +369,7 @@ public class RowSong extends Row {
     }
 
     public static boolean WriteRatingToFile(String path, int rating) {
-        boolean ok = false;
+        if (path == null) return false;
         try {
             AudioFile audioFile = AudioFileIO.read(new File(path));
             Tag tag = audioFile.getTagOrCreateAndSetDefault();
@@ -362,70 +378,42 @@ public class RowSong extends Row {
             else
                 tag.addField(FieldKey.RATING, convertToRating0to255(rating));
             audioFile.commit();
-            ok = true;
-            Log.i("RowSong", "set file rating : " + path + " to " + rating);
+            Log.i("RowSong", "set file rating: " + path + " to " + rating);
+            return true;
         } catch (Exception e) {
-            String wrn = "Unable to set rating for song:" + path +
-                    ". Exception msg: " + e.getClass() + " - " + e.getMessage();
-            Log.w("RowSong", wrn);
+            Log.w("RowSong", "Unable to set rating for song: " + path + " - " + e.getMessage());
+            return false;
         }
-        return ok;
     }
 
-    // this func must not be called from main thread !
-    // return true if set rating succeed
+    // ! must not be called from main thread !
     public synchronized boolean setRating(int rating, Context context) {
         this.rating = rating;
         boolean ok = WriteRatingToFile(path, rating);
-        updateOrInsertSongOrm(songDAO.findByPath(path), ok);
-
+        if (songDAO != null && path != null) {
+            updateOrInsertSongOrm(songDAO.findByPath(path), ok);
+        }
         return ok;
     }
 
-    // write rating to file later (useful to modify file when it is not currently reading)
-    public synchronized void scheduleSetRating(int rating, boolean async)
-    {
-        // sync part
+    public synchronized void scheduleSetRating(int rating, boolean async) {
         this.rating = rating;
-
+        if (songDAO == null || path == null) return;
         if (async) {
-            Thread thread = new Thread() {
-                @Override
-                public void run() {
-                    updateOrInsertSongOrm(songDAO.findByPath(path), false);
-                }
-            };
-            thread.start();
-        }
-        else {
+            new Thread(() -> updateOrInsertSongOrm(songDAO.findByPath(path), false), "SicMuScheduleRating").start();
+        } else {
             updateOrInsertSongOrm(songDAO.findByPath(path), false);
         }
     }
 
-    /*
-        224–255 = 5 stars when READ with Windows Explorer, writes 255
-        160–223 = 4 stars when READ with Windows Explorer, writes 196
-        096-159 = 3 stars when READ with Windows Explorer, writes 128
-        032-095 = 2 stars when READ with Windows Explorer, writes 64
-        001-031 = 1 star when READ with Windows Explorer, writes 1
-    */
-    // convert table 0-5 -> 0-255
-    public static final int id3ConventionRating[] = {0, 1, 64, 128, 196, 255};
+    public static final int[] id3ConventionRating = {0, 1, 64, 128, 196, 255};
 
-    /* rating can be from 0 to 5
-     * ex: 3 return "128"
-     */
     public static String convertToRating0to255(int rating) {
-        if (rating < 0)
-            rating = 0;
-        if (rating > 5)
-            rating = 5;
+        if (rating < 0) rating = 0;
+        if (rating > 5) rating = 5;
         return String.valueOf(id3ConventionRating[rating]);
     }
 
-    /* rating can be from 0 to 255
-     * ex: "64" returns 2
-     */
     public int convertToRating0to5(String rating) {
         int note;
         try {
@@ -440,137 +428,201 @@ public class RowSong extends Row {
     }
 
     public int getDrawableStarFromRating() {
-        int drawable;
         switch (getRating()) {
-            case 1: drawable = R.drawable.ic_star_1; break;
-            case 2: drawable = R.drawable.ic_star_2; break;
-            case 3: drawable = R.drawable.ic_star_3; break;
-            case 4: drawable = R.drawable.ic_star_4; break;
-            case 5: drawable = R.drawable.ic_star_5; break;
-            default: drawable = R.drawable.ic_star_0;
+            case 1: return R.drawable.ic_star_1;
+            case 2: return R.drawable.ic_star_2;
+            case 3: return R.drawable.ic_star_3;
+            case 4: return R.drawable.ic_star_4;
+            case 5: return R.drawable.ic_star_5;
+            default: return R.drawable.ic_star_0;
         }
-        return  drawable;
     }
 
     public interface AlbumBmpCallbackInterface {
-        void albumBmpCallback(long rowSongId, int imageNum, Bitmap bitmap) ;
+        void albumBmpCallback(long rowSongId, int imageNum, Bitmap bitmap);
     }
 
-    // async method : can be start from UI thread
-    public void getAlbumBmpAsync(Context context, int imageNum,
-                                 AlbumBmpCallbackInterface albumBmpCallbackInterface)
-    {
-        if (imageNum == 0 && cachedAlbumBmpID == albumId) {
-            Log.d("RowSong", "getAlbumBmpAsync cached rowSongId=" + id + " albumId=" + albumId + " imageNum=" + imageNum);
-            albumBmpCallbackInterface.albumBmpCallback(id, imageNum, cachedAlbumBmp);
-        }
-        else {
-            Thread thread = new Thread() {
-                @Override
-                public void run() {
-                    Log.d("RowSong", "getAlbumBmpAsync rowSongId=" + id + " albumId=" + albumId + " imageNum=" + imageNum);
-                    Bitmap bitmap = getAlbumBmp(context, imageNum);
-                    albumBmpCallbackInterface.albumBmpCallback(id, imageNum, bitmap);
-                }
-            };
-            thread.start();
-        }
-    }
-
-    // implement simple cache: cache is discard as soon as song changes
-    private static long cachedAlbumBmpID = -1;
+    // Keyed by song ID (not albumId) to prevent wrong thumbnail bleed across tracks with albumId=0 / unknown album (GitLab #144)
+    private static final Object cacheLock = new Object();
+    private static long cachedSongId = -1L;
     private static Bitmap cachedAlbumBmp = null;
 
-    // ! sync method: should avoid to call it from UI thread
+    public Bitmap getCachedAlbumBmp() {
+        synchronized (cacheLock) {
+            return cachedSongId == id ? cachedAlbumBmp : null;
+        }
+    }
+
+    public void getAlbumBmpAsync(Context context, int imageNum,
+                                 AlbumBmpCallbackInterface albumBmpCallbackInterface) {
+        if (imageNum == 0) {
+            synchronized (cacheLock) {
+                if (cachedSongId == id) {
+                    albumBmpCallbackInterface.albumBmpCallback(id, imageNum, cachedAlbumBmp);
+                    return;
+                }
+            }
+        }
+        new Thread(() -> {
+            Bitmap bitmap = getAlbumBmp(context, imageNum);
+            albumBmpCallbackInterface.albumBmpCallback(id, imageNum, bitmap);
+        }, "SicMuCoverArt").start();
+    }
+
     public Bitmap getAlbumBmp(Context context) {
         return getAlbumBmp(context, 0);
     }
 
-    /** if imageNum > 0: try to get Nth bitmap from same folder
-     * @return null if bitmap not found
-     * ! sync method: should avoid to call it from UI thread
+    private static int calculateInSampleSize(BitmapFactory.Options options, int reqSize) {
+        int height = options.outHeight;
+        int width = options.outWidth;
+        int inSampleSize = 1;
+        if (height > reqSize || width > reqSize) {
+            int halfHeight = height / 2;
+            int halfWidth = width / 2;
+            while ((halfHeight / inSampleSize) >= reqSize && (halfWidth / inSampleSize) >= reqSize) {
+                inSampleSize *= 2;
+            }
+        }
+        return inSampleSize;
+    }
+
+    private static Bitmap decodeSampledBitmapFromFile(String filePath, int maxSize) {
+        if (filePath == null || filePath.isEmpty()) return null;
+        try {
+            BitmapFactory.Options opts = new BitmapFactory.Options();
+            opts.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(filePath, opts);
+            if (opts.outWidth <= 0 || opts.outHeight <= 0) return null;
+            opts.inSampleSize = calculateInSampleSize(opts, maxSize);
+            opts.inJustDecodeBounds = false;
+            return BitmapFactory.decodeFile(filePath, opts);
+        } catch (OutOfMemoryError | Exception e) {
+            Log.w("RowSong", "decodeSampledBitmapFromFile failed: " + e.getMessage());
+            return null;
+        }
+    }
+
+    private static Bitmap decodeSampledBitmapFromBytes(byte[] data, int maxSize) {
+        if (data == null || data.length == 0) return null;
+        try {
+            BitmapFactory.Options opts = new BitmapFactory.Options();
+            opts.inJustDecodeBounds = true;
+            BitmapFactory.decodeByteArray(data, 0, data.length, opts);
+            if (opts.outWidth <= 0 || opts.outHeight <= 0) return null;
+            opts.inSampleSize = calculateInSampleSize(opts, maxSize);
+            opts.inJustDecodeBounds = false;
+            return BitmapFactory.decodeByteArray(data, 0, data.length, opts);
+        } catch (OutOfMemoryError | Exception e) {
+            Log.w("RowSong", "decodeSampledBitmapFromBytes failed: " + e.getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * Loads album cover art (for imageNum == 0: embedded / MediaStore / folder image; for imageNum > 0: Nth image in folder).
+     * Must be called off the UI thread.
      */
     public synchronized Bitmap getAlbumBmp(Context context, int imageNum) {
-        if (imageNum == 0 && cachedAlbumBmpID == albumId) {
-            Log.d("RowSong", "getAlbumBmp cached rowSongId=" + id + " albumId=" + albumId + " imageNum=" + imageNum);
-            return cachedAlbumBmp;
+        if (imageNum == 0) {
+            synchronized (cacheLock) {
+                if (cachedSongId == id) {
+                    return cachedAlbumBmp;
+                }
+            }
         }
-        Log.d("RowSong", "getAlbumBmp rowSongId=" + id + " albumId=" + albumId + " imageNum=" + imageNum);
 
         Bitmap bmp = null;
+        final int maxThumbSize = getScreenWidth();
         try {
-            // try first by searching manually in song's path (as it gives better resolution)
+            // 1. For imageNum == 0, check embedded picture first so individual tracks in a mixed folder show their own artwork
+            if (imageNum == 0 && path != null) {
+                MediaMetadataRetriever mmr = new MediaMetadataRetriever();
+                try {
+                    mmr.setDataSource(context, getExternalContentUri());
+                    byte[] imgBytes = mmr.getEmbeddedPicture();
+                    if (imgBytes != null) {
+                        bmp = decodeSampledBitmapFromBytes(imgBytes, maxThumbSize);
+                    }
+                } catch (Exception ignored) {
+                    try {
+                        mmr.setDataSource(path);
+                        byte[] imgBytes = mmr.getEmbeddedPicture();
+                        if (imgBytes != null) {
+                            bmp = decodeSampledBitmapFromBytes(imgBytes, maxThumbSize);
+                        }
+                    } catch (Exception ignored2) {
+                    }
+                } finally {
+                    try {
+                        mmr.release();
+                    } catch (Exception ignored) {
+                    }
+                }
+            }
+
+            // 2. Folder images (always used for imageNum > 0, and fallback for imageNum == 0)
             if (bmp == null && path != null) {
                 File dir = new File(path).getParentFile();
-                if (dir.exists() && dir.isDirectory()) {
+                if (dir != null && dir.exists() && dir.isDirectory()) {
                     File[] files = dir.listFiles(new FilenameFilter() {
-                        public boolean accept(File dir, String name) {
+                        public boolean accept(File d, String name) {
                             return Path.filenameIsImage(name);
                         }
                     });
-                    int currImgIdx = imageNum;
-                    if (files != null)
-                        for (File file : files) {
-                            if (currImgIdx == 0) {
-                                // found
-                                bmp = BitmapFactory.decodeFile(file.getAbsolutePath());
-                                break;
-                            }
-                            currImgIdx--;
-                        }
-                }
-            }
-
-            if (imageNum == 0) {
-                if (bmp == null) {
-                    final int thumb_size = getScreenWidth();
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        // try with loadThumbnail
-                        Size size = new Size(thumb_size, thumb_size);
-                        bmp = context.getContentResolver().loadThumbnail(getExternalContentUri(), size, null);
-
-                        // try with createAudioThumbnail
-                        if (bmp == null) {
-                            bmp = ThumbnailUtils.createAudioThumbnail(
-                                    new File(path),
-                                    new Size(thumb_size, thumb_size),
-                                    null);
+                    if (files != null && files.length > 0) {
+                        Arrays.sort(files);
+                        int targetIdx = imageNum;
+                        if (targetIdx >= 0 && targetIdx < files.length) {
+                            bmp = decodeSampledBitmapFromFile(files[targetIdx].getAbsolutePath(), maxThumbSize);
                         }
                     }
                 }
+            }
 
-                // try with MediaMetadataRetriever
-                if (bmp == null) {
-                    MediaMetadataRetriever mmr = new MediaMetadataRetriever();
-                    mmr.setDataSource(path);
-                    byte[] img_byte = mmr.getEmbeddedPicture();
-                    if (img_byte != null)
-                        bmp = BitmapFactory.decodeByteArray(img_byte, 0, img_byte.length,
-                                new BitmapFactory.Options());
+            // 3. Android Q+ content thumbnail fallback
+            if (imageNum == 0 && bmp == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                try {
+                    bmp = context.getContentResolver().loadThumbnail(
+                            getExternalContentUri(), new Size(maxThumbSize, maxThumbSize), null);
+                } catch (Exception ignored) {
                 }
+                if (bmp == null && path != null) {
+                    try {
+                        bmp = ThumbnailUtils.createAudioThumbnail(
+                                new File(path), new Size(maxThumbSize, maxThumbSize), null);
+                    } catch (Exception ignored) {
+                    }
+                }
+            }
 
-                // try with media store ?
-                if (bmp == null) {
-                    Cursor cursor = context.getContentResolver().query(MediaStore.Audio.Albums.EXTERNAL_CONTENT_URI,
-                            new String[]{MediaStore.Audio.Albums._ID, MediaStore.Audio.Albums.ALBUM_ART},
-                            MediaStore.Audio.Albums._ID + "=?",
-                            new String[]{String.valueOf(albumId)},
-                            null);
-                    if (cursor.moveToFirst()) {
+            // 4. Legacy MediaStore album art fallback (only for valid positive albumId)
+            if (imageNum == 0 && bmp == null && albumId > 0) {
+                try (Cursor cursor = context.getContentResolver().query(
+                        MediaStore.Audio.Albums.EXTERNAL_CONTENT_URI,
+                        new String[]{MediaStore.Audio.Albums._ID, MediaStore.Audio.Albums.ALBUM_ART},
+                        MediaStore.Audio.Albums._ID + "=?",
+                        new String[]{String.valueOf(albumId)},
+                        null)) {
+                    if (cursor != null && cursor.moveToFirst()) {
                         int colIdx = cursor.getColumnIndex(MediaStore.Audio.Albums.ALBUM_ART);
-                        String path = cursor.getString(colIdx < 0 ? 0 : colIdx);
-                        bmp = BitmapFactory.decodeFile(path);
+                        if (colIdx >= 0) {
+                            String artPath = cursor.getString(colIdx);
+                            bmp = decodeSampledBitmapFromFile(artPath, maxThumbSize);
+                        }
                     }
+                } catch (Exception ignored) {
                 }
             }
-        }
-        catch(Exception e) {
+        } catch (Exception e) {
             bmp = null;
         }
 
         if (imageNum == 0) {
-            cachedAlbumBmpID = albumId;
-            cachedAlbumBmp = bmp; // cache even if bmp is null so that we do not search again
+            synchronized (cacheLock) {
+                cachedSongId = id;
+                cachedAlbumBmp = bmp;
+            }
         }
 
         return bmp;
@@ -578,10 +630,10 @@ public class RowSong extends Row {
 
     public Uri getExternalContentUri() {
         return ContentUris.withAppendedId(
-                android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id);
+                MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id);
     }
 
-    public MediaMetadataCompat getMediaMetadata(Context context) {
+    public MediaMetadataCompat getMediaMetadata(Context context, Bitmap artBitmap) {
         MediaMetadataCompat.Builder builder = new MediaMetadataCompat.Builder();
         builder.putString(MediaMetadataCompat.METADATA_KEY_MEDIA_ID, String.valueOf(id));
         builder.putString(MediaMetadataCompat.METADATA_KEY_MEDIA_URI, getExternalContentUri().toString());
@@ -591,8 +643,13 @@ public class RowSong extends Row {
         builder.putLong(MediaMetadataCompat.METADATA_KEY_DURATION, durationMs);
         builder.putLong(MediaMetadataCompat.METADATA_KEY_TRACK_NUMBER, track);
         builder.putLong(MediaMetadataCompat.METADATA_KEY_YEAR, year);
-        builder.putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, getAlbumBmp(context)); // todo: optimize
-        //builder.putLong(MediaMetadataCompat.METADATA_KEY_RATING, Integer.valueOf(convertToRating0to255(getRating())));
+        if (artBitmap != null) {
+            builder.putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, artBitmap);
+        }
         return builder.build();
+    }
+
+    public MediaMetadataCompat getMediaMetadata(Context context) {
+        return getMediaMetadata(context, getCachedAlbumBmp());
     }
 }

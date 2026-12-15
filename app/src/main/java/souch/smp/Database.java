@@ -82,6 +82,7 @@ public class Database {
             public void run() {
                 ConfigurationORM config = getConfigurationORM();
                 config.lastShowDonateMs = -1;
+                configurationDAO.update(config);
             }
         };
         thread.start();

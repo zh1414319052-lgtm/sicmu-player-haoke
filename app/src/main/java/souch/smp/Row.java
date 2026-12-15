@@ -1,6 +1,7 @@
 /*
  * SicMu Player - Lightweight music player for Android
  * Copyright (C) 2015  Mathieu Souchaud
+ * Copyright (C) 2026  Haoke Community Optimization
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -20,9 +21,7 @@ package souch.smp;
 
 import android.content.res.Resources;
 import android.util.TypedValue;
-
-import java.util.HashMap;
-import java.util.Map;
+import android.view.View;
 
 public class Row {
     // level from the left
@@ -35,7 +34,7 @@ public class Row {
 
     // must be set outside before calling setText
     public static int backgroundColor;
-    public static int levelOffset;
+    public static int levelOffset = 14;
 
     public Row(int position, int theLevel, int theTypeface) {
         genuinePos = position;
@@ -59,38 +58,32 @@ public class Row {
     }
 
     public void setView(RowViewHolder holder, Main main, int position) {
+        Resources res = holder.layout.getResources();
+        int clampedLevel = Math.min(Math.max(level, 0), 6);
+        int leftIndentPx = convertDpToPixels(8 + clampedLevel * levelOffset, res);
+        int vertPadPx = convertDpToPixels(8, res);
+        int rightPadPx = convertDpToPixels(12, res);
+        holder.layout.setPadding(leftIndentPx, vertPadPx, rightPadPx, vertPadPx);
         holder.text.setTypeface(null, typeface);
-        holder.text.setPadding(convertDpToPixels(level * levelOffset, holder.layout.getResources()), 0, 0, 0);
+        holder.text.setPadding(0, 0, 0, 0);
+        if (holder.subtitle != null) {
+            holder.subtitle.setVisibility(View.GONE);
+        }
+        if (holder.playingBar != null) {
+            holder.playingBar.setVisibility(View.INVISIBLE);
+        }
     }
 
     public void setBackgroundColor(RowViewHolder holder, int backgroundColor) {
         holder.layout.setBackgroundColor(backgroundColor);
-        holder.text.setBackgroundColor(backgroundColor);
-        holder.image.setBackgroundColor(backgroundColor);
-        holder.duration.setBackgroundColor(backgroundColor);
-        holder.ratingStar.setBackgroundColor(backgroundColor);
     }
 
     protected String getStringOffset() {
-        String offset = "", s = " ";
-        for(int i = level ; i > 0 ; i--) {
-            offset += s;
-        }
-        return offset;
+        return "";
     }
 
-    // cache result
-    private static Map<Integer, Integer> converted = new HashMap<>();
     public static int convertDpToPixels(int dp, Resources resources) {
-        int px;
-        if (converted.containsKey(dp)) {
-            px = converted.get(dp);
-        }
-        else {
-            px = (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, dp,
-                    resources.getDisplayMetrics());
-            converted.put(dp, px);
-        }
-        return px;
+        return Math.round(TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP, dp, resources.getDisplayMetrics()));
     }
 }

@@ -1,6 +1,7 @@
 /*
  * SicMu Player - Lightweight music player for Android
  * Copyright (C) 2022  Mathieu Souchaud
+ * Copyright (C) 2026  Haoke Community Optimization
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -18,7 +19,8 @@
 
 package souch.smp;
 
-import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -28,12 +30,14 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.os.IBinder;
 import android.preference.CheckBoxPreference;
 import android.preference.EditTextPreference;
 import android.preference.ListPreference;
 import android.preference.Preference;
 import android.preference.PreferenceFragment;
+import android.provider.Settings;
 import android.util.Log;
 import android.widget.Toast;
 
@@ -41,26 +45,36 @@ import java.io.File;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Formatter;
+import java.util.Locale;
 
 import kotlin.OptIn;
 import kotlinx.serialization.InternalSerializationApi;
 import souch.smp.backup.BackupManager;
 
+@SuppressWarnings("deprecation")
 public class SettingsPreferenceFragment extends PreferenceFragment
         implements SharedPreferences.OnSharedPreferenceChangeListener,
         Preference.OnPreferenceClickListener {
+
     private Parameters params;
     private MusicService musicSrv;
     private Intent playIntent;
 
     private boolean serviceBound = false;
-    private final String RESCAN_KEY = "RESCAN";
-    private final String DONATE_KEY = "DONATE";
-    private final String SAVE_BACKUP_KEY = "SAVE_BACKUP";
-    private final String LOAD_BACKUP_KEY = "LOAD_BACKUP";
-    private final String START_SLEEP_TIMER_KEY = "START_SLEEP_TIMER";
-    private final String CHANGELOGS_KEY = "CHANGELOGS";
-    private final String RATINGS_NOT_WRITTEN_KEY = "RATINGS_NOT_WRITTEN_KEY";
+    private static final String RESCAN_KEY = "RESCAN";
+    private static final String DONATE_KEY = "DONATE";
+    private static final String SAVE_BACKUP_KEY = "SAVE_BACKUP";
+    private static final String LOAD_BACKUP_KEY = "LOAD_BACKUP";
+    private static final String START_SLEEP_TIMER_KEY = "START_SLEEP_TIMER";
+    private static final String CHANGELOGS_KEY = "CHANGELOGS";
+    private static final String RATINGS_NOT_WRITTEN_KEY = "RATINGS_NOT_WRITTEN_KEY";
+    private static final String ALL_FILES_ACCESS_KEY = "ALL_FILES_ACCESS";
+    private static final String HAOKE_TOOLS_KEY = "HAOKE_TOOLS";
+    private static final String UPSTREAM_SOURCE_KEY = "UPSTREAM_SOURCE";
+
+    private static final String HAOKE_TOOLS_URL = "https://haoke.org";
+    private static final String UPSTREAM_SOURCE_URL = "https://gitlab.com/souch/SMP";
+
     static public final int CHANGE_TEXT_SIZE = 1;
     static public final int CHANGE_THEME = 2;
 
@@ -68,42 +82,29 @@ public class SettingsPreferenceFragment extends PreferenceFragment
     private static final int LOAD_BACKUP_REQUEST_CODE = 4;
     private BackupManager backupManager;
 
-    // todo: improve preference default value
     @Override
     public void onCreate(final Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         addPreferencesFromResource(R.xml.preferences);
 
-        params = new ParametersImpl(getActivity().getApplicationContext());
-        switch (params.getTheme()) {
-            case 0:
-                getActivity().setTheme(R.style.AppTheme);
-                break;
-            case 1:
-                getActivity().setTheme(R.style.AppThemeDark);
-                break;
-            case 2:
-                getActivity().setTheme(R.style.AppThemeWhite);
-                break;
-        }
+        Activity act = getActivity();
+        params = new ParametersImpl(act);
 
-        playIntent = new Intent(getActivity(), MusicService.class);
-        getActivity().bindService(playIntent, musicConnection, Context.BIND_AUTO_CREATE);
+        playIntent = new Intent(act, MusicService.class);
+        act.bindService(playIntent, musicConnection, Context.BIND_AUTO_CREATE);
 
         SharedPreferences sharedPreferences = getPreferenceScreen().getSharedPreferences();
 
         String thresholdKeys = PrefKeys.SHAKE_THRESHOLD.name();
         EditTextPreference prefShakeThreshold = (EditTextPreference) findPreference(thresholdKeys);
         CheckBoxPreference prefEnableShake = (CheckBoxPreference) findPreference(PrefKeys.ENABLE_SHAKE.name());
-        if (getActivity().getPackageManager().hasSystemFeature(PackageManager.FEATURE_SENSOR_ACCELEROMETER)) {
+        if (act.getPackageManager().hasSystemFeature(PackageManager.FEATURE_SENSOR_ACCELEROMETER)) {
             prefShakeThreshold.setSummary(String.valueOf(params.getShakeThreshold()));
             prefEnableShake.setChecked(params.getEnableShake());
         } else {
             prefShakeThreshold.setEnabled(false);
             prefEnableShake.setEnabled(false);
-            Toast.makeText(getActivity().getApplicationContext(),
-                    getResources().getString(R.string.settings_no_accelerometer),
-                    Toast.LENGTH_LONG).show();
+            Toast.makeText(act, getString(R.string.settings_no_accelerometer), Toast.LENGTH_LONG).show();
         }
         CheckBoxPreference prefEnableRating = (CheckBoxPreference) findPreference(PrefKeys.ENABLE_RATING.name());
         prefEnableRating.setChecked(params.getEnableRating());
@@ -112,90 +113,117 @@ public class SettingsPreferenceFragment extends PreferenceFragment
         findPreference(PrefKeys.TEXT_SIZE_BIG.name()).setSummary(String.valueOf(params.getBigTextSize()));
         findPreference(PrefKeys.TEXT_SIZE_RATIO.name()).setSummary(String.valueOf(params.getTextSizeRatio()));
 
-        Preference rescan = findPreference(RESCAN_KEY);
-        rescan.setOnPreferenceClickListener(this);
+        bindClick(RESCAN_KEY);
+        bindClick(SAVE_BACKUP_KEY);
+        bindClick(LOAD_BACKUP_KEY);
+        bindClick(CHANGELOGS_KEY);
+        bindClick(RATINGS_NOT_WRITTEN_KEY);
+        bindClick(START_SLEEP_TIMER_KEY);
+        bindClick(HAOKE_TOOLS_KEY);
+        bindClick(UPSTREAM_SOURCE_KEY);
 
         Preference donate = findPreference(DONATE_KEY);
-        donate.setOnPreferenceClickListener(this);
-        if (Flavor.isFlavorPro(getActivity().getBaseContext())) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                // fix me: This is also available for below API 26 with the androidx support library.
-                donate.getParent().removePreference(donate);
-            }
-            else {
+        if (donate != null) {
+            donate.setOnPreferenceClickListener(this);
+            if (Flavor.isFlavorPro(act)) {
                 donate.setEnabled(false);
             }
         }
 
-        Preference save = findPreference(SAVE_BACKUP_KEY);
-        save.setOnPreferenceClickListener(this);
-        Preference load = findPreference(LOAD_BACKUP_KEY);
-        load.setOnPreferenceClickListener(this);
-
-        Preference changelogs = findPreference(CHANGELOGS_KEY);
-        changelogs.setOnPreferenceClickListener(this);
-
-        Preference ratings_not_written = findPreference(RATINGS_NOT_WRITTEN_KEY);
-        ratings_not_written.setOnPreferenceClickListener(this);
+        Preference allFilesPref = findPreference(ALL_FILES_ACCESS_KEY);
+        if (allFilesPref != null) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                allFilesPref.setOnPreferenceClickListener(this);
+                updateAllFilesAccessSummary();
+            } else {
+                allFilesPref.setEnabled(false);
+                allFilesPref.setSummary(R.string.permission_all_files_summary_granted);
+            }
+        }
 
         ListPreference theme = (ListPreference) findPreference(PrefKeys.THEME.name());
-        if (Flavor.isFlavorFreeware(getActivity().getBaseContext())) {
+        if (theme != null && Flavor.isFlavorFreeware(act)) {
             theme.setEnabled(false);
             theme.setTitle(R.string.settings_theme_title_free);
         }
-
-        Preference sleepTimer = findPreference(START_SLEEP_TIMER_KEY);
-        sleepTimer.setOnPreferenceClickListener(this);
 
         setUnfoldSubgroup();
         setUnfoldThresholdSummary();
 
         String rootFoldersKey = PrefKeys.ROOT_FOLDERS.name();
         EditTextPreference prefRootFolders = (EditTextPreference) findPreference(rootFoldersKey);
-        prefRootFolders.setSummary(params.getRootFolders());
-        if (!sharedPreferences.contains(rootFoldersKey))
-            prefRootFolders.setText(Path.getMusicStoragesStr(getActivity().getBaseContext()));
+        if (prefRootFolders != null) {
+            prefRootFolders.setSummary(params.getRootFolders());
+            if (!sharedPreferences.contains(rootFoldersKey)) {
+                prefRootFolders.setText(Path.getMusicStoragesStr(act));
+            }
+        }
 
-        findPreference(PrefKeys.SLEEP_DELAY_M.name()).setSummary(String.valueOf(params.getSleepDelayM()));
+        Preference sleepDelayPref = findPreference(PrefKeys.SLEEP_DELAY_M.name());
+        if (sleepDelayPref != null) {
+            sleepDelayPref.setSummary(String.valueOf(params.getSleepDelayM()));
+        }
 
         setFoldSummary();
         setThemeSummary();
         setUninitializedDefaultRatingSummary();
 
-        getActivity().onContentChanged();
-        backupManager = new BackupManager(getActivity());
+        backupManager = new BackupManager(act);
+    }
+
+    private void bindClick(String key) {
+        Preference pref = findPreference(key);
+        if (pref != null) {
+            pref.setOnPreferenceClickListener(this);
+        }
+    }
+
+    private void updateAllFilesAccessSummary() {
+        Preference allFilesPref = findPreference(ALL_FILES_ACCESS_KEY);
+        if (allFilesPref != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            boolean granted = Environment.isExternalStorageManager();
+            allFilesPref.setSummary(granted
+                    ? R.string.permission_all_files_summary_granted
+                    : R.string.permission_all_files_summary_denied);
+        }
     }
 
     @Override
     public void onSharedPreferenceChanged(SharedPreferences sharedPreferences, String key) {
-        if (!serviceBound)
-            return;
-        Log.d("MusicService", "onSharedPreferenceChanged: " + key);
+        Activity act = getActivity();
+        if (act == null || key == null) return;
+        Log.d("Settings", "onSharedPreferenceChanged: " + key);
 
         if (key.equals(PrefKeys.DEFAULT_FOLD.name())) {
             setFoldSummary();
         } else if (key.equals(PrefKeys.TEXT_SIZE_NORMAL.name())) {
             findPreference(key).setSummary(String.valueOf(params.getNormalTextSize()));
-            getActivity().setResult(CHANGE_TEXT_SIZE);
+            act.setResult(CHANGE_TEXT_SIZE);
         } else if (key.equals(PrefKeys.TEXT_SIZE_BIG.name())) {
             findPreference(key).setSummary(String.valueOf(params.getBigTextSize()));
-            getActivity().setResult(CHANGE_TEXT_SIZE);
+            act.setResult(CHANGE_TEXT_SIZE);
         } else if (key.equals(PrefKeys.TEXT_SIZE_RATIO.name())) {
             findPreference(key).setSummary(String.valueOf(params.getTextSizeRatio()));
-            getActivity().setResult(CHANGE_TEXT_SIZE);
+            act.setResult(CHANGE_TEXT_SIZE);
+        } else if (key.equals(PrefKeys.WRAP_TITLES.name())) {
+            act.setResult(CHANGE_TEXT_SIZE);
         } else if (key.equals(PrefKeys.ENABLE_SHAKE.name())) {
-            musicSrv.setEnableShake(params.getEnableShake());
+            if (serviceBound && musicSrv != null) {
+                musicSrv.setEnableShake(params.getEnableShake());
+            }
         } else if (key.equals(PrefKeys.THEME.name())) {
             setThemeSummary();
-            getActivity().setResult(CHANGE_THEME);
-            // restart activity to reload theme
-            getActivity().finish();
-            startActivity(getActivity().getIntent());
+            act.setResult(CHANGE_THEME);
+            act.recreate();
         } else if (key.equals(PrefKeys.ENABLE_RATING.name())) {
-            musicSrv.setEnableRating(params.getEnableRating());
+            if (serviceBound && musicSrv != null) {
+                musicSrv.setEnableRating(params.getEnableRating());
+            }
         } else if (key.equals(PrefKeys.SHAKE_THRESHOLD.name())) {
             final float threshold = params.getShakeThreshold();
-            musicSrv.setShakeThreshold(threshold);
+            if (serviceBound && musicSrv != null) {
+                musicSrv.setShakeThreshold(threshold);
+            }
             findPreference(key).setSummary(String.valueOf(threshold));
         } else if (key.equals(PrefKeys.UNFOLD_SUBGROUP.name())) {
             setUnfoldSubgroup();
@@ -204,116 +232,144 @@ public class SettingsPreferenceFragment extends PreferenceFragment
         } else if (key.equals(PrefKeys.ROOT_FOLDERS.name())) {
             final String rootFolder = params.getRootFolders();
             findPreference(key).setSummary(rootFolder);
-            if (!(new File(rootFolder)).exists()) {
-                Formatter formatter = new Formatter();
-                formatter.format(getResources().getString(R.string.settings_root_folder_summary),
-                        rootFolder);
-                Toast.makeText(getActivity().getApplicationContext(),
-                        formatter.toString(),
-                        Toast.LENGTH_LONG).show();
+            validateRootFolders(act, rootFolder);
+            if (serviceBound && musicSrv != null) {
+                boolean reinited = musicSrv.getRows().setRootFolders(rootFolder);
+                if (reinited) musicSrv.setChanged();
             }
-            boolean reinited = musicSrv.getRows().setRootFolders(rootFolder);
-            if (reinited)
+        } else if (key.equals(PrefKeys.ROOT_FOLDERS_FILTER.name())
+                || key.equals(PrefKeys.INCLUDE_ALL_AUDIO.name())
+                || key.equals(PrefKeys.SHOW_FILENAME.name())) {
+            if (serviceBound && musicSrv != null) {
+                musicSrv.getRows().reinit();
                 musicSrv.setChanged();
+            }
         } else if (key.equals(PrefKeys.SLEEP_DELAY_M.name())) {
             final int sleepDelayMinutes = params.getSleepDelayM();
             if (sleepDelayMinutes > 0) {
                 findPreference(key).setSummary(String.valueOf(sleepDelayMinutes));
             } else {
-                Toast.makeText(getActivity().getApplicationContext(),
-                        getResources().getString(R.string.settings_sleep_timer_delay_wrong),
-                        Toast.LENGTH_LONG).show();
+                Toast.makeText(act, getString(R.string.settings_sleep_timer_delay_wrong), Toast.LENGTH_LONG).show();
             }
-        } else if (key.equals(PrefKeys.SHOW_FILENAME.name())) {
-            musicSrv.getRows().reinit();
-            musicSrv.setChanged();
         } else if (key.equals(PrefKeys.UNINITIALIZED_DEFAULT_RATING.name())) {
             setUninitializedDefaultRatingSummary();
         }
     }
 
+    private void validateRootFolders(Activity act, String rootFoldersSpec) {
+        if (rootFoldersSpec == null || rootFoldersSpec.trim().isEmpty()) return;
+        for (String raw : rootFoldersSpec.split(";")) {
+            String trimmed = raw.trim();
+            if (trimmed.isEmpty()) continue;
+            if (!new File(trimmed).exists()) {
+                Toast.makeText(act,
+                        getString(R.string.settings_root_folder_summary, trimmed),
+                        Toast.LENGTH_LONG).show();
+                break;
+            }
+        }
+    }
+
     private void setUnfoldSubgroup() {
-        findPreference(PrefKeys.UNFOLD_SUBGROUP_THRESHOLD.name()).setEnabled(!params.getUnfoldSubGroup());
+        Preference pref = findPreference(PrefKeys.UNFOLD_SUBGROUP_THRESHOLD.name());
+        if (pref != null) {
+            pref.setEnabled(!params.getUnfoldSubGroup());
+        }
     }
 
     private void setUnfoldThresholdSummary() {
-        Formatter formatter = new Formatter();
-        formatter.format(getResources().getString(R.string.settings_unfold_subgroup_threshold_summary),
-                params.getUnfoldSubGroupThreshold());
-        findPreference(PrefKeys.UNFOLD_SUBGROUP_THRESHOLD.name()).setSummary(formatter.toString());
+        Preference pref = findPreference(PrefKeys.UNFOLD_SUBGROUP_THRESHOLD.name());
+        if (pref != null) {
+            Formatter formatter = new Formatter();
+            formatter.format(getString(R.string.settings_unfold_subgroup_threshold_summary),
+                    params.getUnfoldSubGroupThreshold());
+            pref.setSummary(formatter.toString());
+        }
     }
 
     private void setFoldSummary() {
         int idx = params.getDefaultFold();
         ListPreference prefFold = (ListPreference) findPreference(PrefKeys.DEFAULT_FOLD.name());
+        if (prefFold == null) return;
         String[] foldEntries = getResources().getStringArray(R.array.settings_fold_entries);
-        if (idx >= foldEntries.length)
-            idx = foldEntries.length - 1;
-        if (idx >= 0)
-            prefFold.setSummary(foldEntries[idx]);
+        if (idx >= foldEntries.length) idx = foldEntries.length - 1;
+        if (idx >= 0) prefFold.setSummary(foldEntries[idx]);
     }
 
     private void setUninitializedDefaultRatingSummary() {
-        int idx = params.getUninitializedDefaultRating();
-        ListPreference prefFold = (ListPreference) findPreference(PrefKeys.UNINITIALIZED_DEFAULT_RATING.name());
-        String[] foldEntries = getResources().getStringArray(R.array.uninitialized_default_rating_entries);
-        idx--;
-        if (idx >= foldEntries.length)
-            idx = foldEntries.length - 1;
-        if (idx >= 0)
-            prefFold.setSummary(foldEntries[idx]);
+        int idx = params.getUninitializedDefaultRating() - 1;
+        ListPreference pref = (ListPreference) findPreference(PrefKeys.UNINITIALIZED_DEFAULT_RATING.name());
+        if (pref == null) return;
+        String[] entries = getResources().getStringArray(R.array.uninitialized_default_rating_entries);
+        if (idx >= entries.length) idx = entries.length - 1;
+        if (idx >= 0) pref.setSummary(entries[idx]);
     }
 
     private void setThemeSummary() {
         int idx = params.getTheme();
         ListPreference pref = (ListPreference) findPreference(PrefKeys.THEME.name());
+        if (pref == null) return;
         String[] entries = getResources().getStringArray(R.array.settings_theme_entries);
-        if (idx >= entries.length)
-            idx = entries.length - 1;
-        if (idx >= 0)
-            pref.setSummary(entries[idx]);
+        if (idx >= entries.length) idx = entries.length - 1;
+        if (idx >= 0) pref.setSummary(entries[idx]);
     }
+
     static public Intent GetDonateWebsiteIntent() {
         Intent webIntent = new Intent(Intent.ACTION_VIEW);
         webIntent.setData(Uri.parse("https://www.paypal.com/donate/?hosted_button_id=QAPVFX7NZ8BTE"));
         return webIntent;
     }
+
     static public Intent GetProWebsiteIntent() {
         Intent webIntent = new Intent(Intent.ACTION_VIEW);
-        webIntent.setData(Uri.parse("https://play.google.com/store/apps/details?id=souch.smp.pro")); // todo change sicmuplayer to pro
+        webIntent.setData(Uri.parse("https://play.google.com/store/apps/details?id=souch.smp.pro"));
         return webIntent;
     }
 
-    private void showDonateWebsite() {
-        startActivity(GetDonateWebsiteIntent());
+    private void openExternalUrl(String url) {
+        Activity act = getActivity();
+        if (act == null) return;
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            intent.addCategory(Intent.CATEGORY_BROWSABLE);
+            startActivity(intent);
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(act, R.string.open_browser_failed, Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void showChangelogs() {
-        Intent intent = new Intent(getActivity(), ChangelogsActivity.class);
-        startActivity(intent);
+        Activity act = getActivity();
+        if (act != null) {
+            startActivity(new Intent(act, ChangelogsActivity.class));
+        }
     }
 
-    private ServiceConnection musicConnection = new ServiceConnection() {
-
+    private final ServiceConnection musicConnection = new ServiceConnection() {
         @Override
         public void onServiceConnected(ComponentName name, IBinder service) {
-            Log.d("Settings", "onServiceConnected");
             MusicService.MusicBinder binder = (MusicService.MusicBinder) service;
             musicSrv = binder.getService();
-            setSleepTimerTitle();
             serviceBound = true;
+            setSleepTimerTitle();
         }
 
         @Override
         public void onServiceDisconnected(ComponentName name) {
-            Log.d("Settings", "onServiceDisconnected");
             serviceBound = false;
+            musicSrv = null;
         }
     };
 
     @Override
     public void onDestroy() {
-        getActivity().unbindService(musicConnection);
+        Activity act = getActivity();
+        if (serviceBound && act != null) {
+            try {
+                act.unbindService(musicConnection);
+            } catch (IllegalArgumentException ignored) {
+            }
+        }
         serviceBound = false;
         musicSrv = null;
         super.onDestroy();
@@ -322,104 +378,151 @@ public class SettingsPreferenceFragment extends PreferenceFragment
     @Override
     public void onResume() {
         super.onResume();
-        // Set up a listener whenever a key changes
         getPreferenceScreen().getSharedPreferences()
                 .registerOnSharedPreferenceChangeListener(this);
+        updateAllFilesAccessSummary();
+        if (serviceBound && musicSrv != null) {
+            setSleepTimerTitle();
+        }
     }
 
     @Override
     public void onPause() {
         super.onPause();
-        // Unregister the listener whenever a key changes
         getPreferenceScreen().getSharedPreferences()
                 .unregisterOnSharedPreferenceChangeListener(this);
     }
 
     private int nbDonateClick = 0;
+
     @Override
     public boolean onPreferenceClick(Preference preference) {
-        if (preference.getKey().equals(RESCAN_KEY)) {
+        Activity act = getActivity();
+        if (act == null || preference.getKey() == null) return false;
+        String key = preference.getKey();
+
+        if (RESCAN_KEY.equals(key)) {
             rescan();
-        }
-        else if (preference.getKey().equals(SAVE_BACKUP_KEY)) {
+            return true;
+        } else if (SAVE_BACKUP_KEY.equals(key)) {
             startSaveBackup();
-        } else if (preference.getKey().equals(LOAD_BACKUP_KEY)) {
+            return true;
+        } else if (LOAD_BACKUP_KEY.equals(key)) {
             startLoadBackup();
-        } else if (preference.getKey().equals(DONATE_KEY)) {
-            showDonateWebsite();
+            return true;
+        } else if (DONATE_KEY.equals(key)) {
+            openExternalUrl("https://www.paypal.com/donate/?hosted_button_id=QAPVFX7NZ8BTE");
             nbDonateClick++;
-            if (nbDonateClick >= 3) {
+            if (nbDonateClick >= 3 && serviceBound && musicSrv != null) {
                 musicSrv.getDatabase().disableShowDonate();
-                Toast.makeText(getActivity().getBaseContext(),
-                        getResources().getString(R.string.show_donate_disabled), Toast.LENGTH_SHORT).show();
+                Toast.makeText(act, getString(R.string.show_donate_disabled), Toast.LENGTH_SHORT).show();
             }
-        } else if (preference.getKey().equals(START_SLEEP_TIMER_KEY)) {
-            if (musicSrv.getSleepTimerScheduleMs() > 0) {
-                musicSrv.stopSleepTimer();
-            } else {
-                musicSrv.startSleepTimer(params.getSleepDelayM());
+            return true;
+        } else if (START_SLEEP_TIMER_KEY.equals(key)) {
+            if (serviceBound && musicSrv != null) {
+                if (musicSrv.getSleepTimerScheduleMs() > 0) {
+                    musicSrv.stopSleepTimer();
+                } else {
+                    musicSrv.startSleepTimer(params.getSleepDelayM());
+                }
+                setSleepTimerTitle();
             }
-            setSleepTimerTitle();
-        } else if (preference.getKey().equals(CHANGELOGS_KEY)) {
+            return true;
+        } else if (CHANGELOGS_KEY.equals(key)) {
             showChangelogs();
-        } else if (preference.getKey().equals(RATINGS_NOT_WRITTEN_KEY)) {
-            musicSrv.getDatabase().getRatingsToSynchronizeAsync(songs -> {
-                if (songs.isEmpty())
-                    songs = getResources().getString(R.string.settings_ratings_are_in_sync);
-                final String msg = songs;
-                getActivity().runOnUiThread(() ->
-                        Toast.makeText(getActivity().getBaseContext(), msg, Toast.LENGTH_LONG).show());
-            });
+            return true;
+        } else if (RATINGS_NOT_WRITTEN_KEY.equals(key)) {
+            if (serviceBound && musicSrv != null) {
+                musicSrv.getDatabase().getRatingsToSynchronizeAsync(songs -> {
+                    final String msg = (songs == null || songs.isEmpty())
+                            ? getString(R.string.settings_ratings_are_in_sync)
+                            : songs;
+                    Activity curAct = getActivity();
+                    if (curAct != null) {
+                        curAct.runOnUiThread(() -> Toast.makeText(curAct, msg, Toast.LENGTH_LONG).show());
+                    }
+                });
+            }
+            return true;
+        } else if (ALL_FILES_ACCESS_KEY.equals(key)) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                try {
+                    Intent intent = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
+                    intent.setData(Uri.parse("package:" + act.getPackageName()));
+                    startActivity(intent);
+                } catch (Exception e) {
+                    try {
+                        startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+                    } catch (Exception ignored) {
+                    }
+                }
+            }
+            return true;
+        } else if (HAOKE_TOOLS_KEY.equals(key)) {
+            openExternalUrl(HAOKE_TOOLS_URL);
+            return true;
+        } else if (UPSTREAM_SOURCE_KEY.equals(key)) {
+            openExternalUrl(UPSTREAM_SOURCE_URL);
+            return true;
         }
         return false;
     }
 
     public void rescan() {
-        Path.rescanWhole(getActivity().getBaseContext());
+        Activity act = getActivity();
+        if (act == null) return;
+        Path.rescanWholeAsync(act, () -> {
+            if (serviceBound && musicSrv != null) {
+                musicSrv.getRows().reinit();
+                musicSrv.setChanged();
+            }
+        });
     }
 
     private void setSleepTimerTitle() {
+        Preference pref = findPreference(START_SLEEP_TIMER_KEY);
+        if (pref == null || musicSrv == null || !isAdded()) return;
         long stopTimerScheduleMs = musicSrv.getSleepTimerScheduleMs();
         if (stopTimerScheduleMs > 0) {
-            findPreference(START_SLEEP_TIMER_KEY).setTitle(
-                    getResources().getString(R.string.settings_sleep_timer_stop));
+            pref.setTitle(getString(R.string.settings_sleep_timer_stop));
             Date schedule = new Date(stopTimerScheduleMs);
-            SimpleDateFormat formatter = new SimpleDateFormat("HH:mm:ss");
-            findPreference(START_SLEEP_TIMER_KEY).setSummary(
-                    getResources().getString(R.string.settings_sleep_timer_remaining, formatter.format(schedule)));
+            SimpleDateFormat formatter = new SimpleDateFormat("HH:mm:ss", Locale.getDefault());
+            pref.setSummary(getString(R.string.settings_sleep_timer_remaining, formatter.format(schedule)));
         } else {
-            findPreference(START_SLEEP_TIMER_KEY).setTitle(
-                    getResources().getString(R.string.settings_sleep_timer_start));
-            findPreference(START_SLEEP_TIMER_KEY).setSummary("");
+            pref.setTitle(getString(R.string.settings_sleep_timer_start));
+            pref.setSummary("");
         }
     }
 
-    private static String backupMime = "application/zip";
+    private static final String BACKUP_MIME = "application/zip";
+
     public void startSaveBackup() {
+        if (!serviceBound || musicSrv == null) return;
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType(backupMime);
-        String fileName = "sicmu-player_backup_" + new SimpleDateFormat("yyyy-MM-dd_HH-mm-ss").format(new Date()) + ".zip";
+        intent.setType(BACKUP_MIME);
+        String fileName = "sicmu-player_backup_"
+                + new SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US).format(new Date()) + ".zip";
         intent.putExtra(Intent.EXTRA_TITLE, fileName);
         startActivityForResult(intent, SAVE_BACKUP_REQUEST_CODE);
     }
 
     public void startLoadBackup() {
+        if (!serviceBound || musicSrv == null) return;
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType(backupMime);
+        intent.setType(BACKUP_MIME);
         startActivityForResult(intent, LOAD_BACKUP_REQUEST_CODE);
     }
 
     @Override
     public void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == SAVE_BACKUP_REQUEST_CODE && resultCode == android.app.Activity.RESULT_OK) {
+        if (requestCode == SAVE_BACKUP_REQUEST_CODE && resultCode == Activity.RESULT_OK) {
             if (data != null && data.getData() != null) {
                 performSaveBackup(data.getData());
             }
-        }
-        else if (requestCode == LOAD_BACKUP_REQUEST_CODE && resultCode == android.app.Activity.RESULT_OK) {
+        } else if (requestCode == LOAD_BACKUP_REQUEST_CODE && resultCode == Activity.RESULT_OK) {
             if (data != null && data.getData() != null) {
                 performLoadBackup(data.getData());
             }
@@ -428,33 +531,38 @@ public class SettingsPreferenceFragment extends PreferenceFragment
 
     @OptIn(markerClass = InternalSerializationApi.class)
     private void performSaveBackup(Uri uri) {
-        backupManager.saveData(uri, musicSrv.getRows().getRowsSongToBackup());
-        Toast.makeText(getActivity(), "Backup saved successfully", Toast.LENGTH_SHORT).show();
+        if (!serviceBound || musicSrv == null) return;
+        final Activity act = getActivity();
+        if (act == null) return;
+        final java.util.List<RowSong> songs = musicSrv.getRows().getRowsSongToBackup();
+        new Thread(() -> {
+            boolean ok = backupManager.saveData(uri, songs);
+            act.runOnUiThread(() -> Toast.makeText(act,
+                    ok ? R.string.backup_save_success : R.string.backup_save_failed,
+                    Toast.LENGTH_SHORT).show());
+        }, "SicMuSaveBackup").start();
     }
 
-    @SuppressLint("DefaultLocale")
     @OptIn(markerClass = InternalSerializationApi.class)
     private void performLoadBackup(Uri uri) {
-        // Call the manager to load the data from the URI
-        souch.smp.backup.BackupData backupData = backupManager.loadData(uri);
+        if (!serviceBound || musicSrv == null) return;
+        final Activity act = getActivity();
+        if (act == null) return;
+        musicSrv.pause();
 
-        if (backupData != null) {
-            // stop music so that we can modify the current song
-            musicSrv.pause();
-
-            Thread thread = new Thread() {
-                @Override
-                public void run() {
-                    int numSongsModified = musicSrv.getRows().applyBackupedRatings(backupData.getRowSongs());
-                    Toast.makeText(getActivity(),
-                            String.format("Restore backup successful (%d songs modified)!", numSongsModified),
-                            Toast.LENGTH_SHORT).show();
-                }
-            };
-            thread.start();
-        } else {
-            // An error occurred
-            Toast.makeText(getActivity(), "Failed to restore backup.", Toast.LENGTH_LONG).show();
-        }
+        new Thread(() -> {
+            souch.smp.backup.BackupData backupData = backupManager.loadData(uri);
+            if (backupData != null && musicSrv != null) {
+                int numSongsModified = musicSrv.getRows().applyBackupedRatings(backupData.getRowSongs());
+                // Dispatched to UI thread (fixes upstream background-thread Toast crash!)
+                act.runOnUiThread(() -> Toast.makeText(act,
+                        act.getString(R.string.backup_restore_success, numSongsModified),
+                        Toast.LENGTH_SHORT).show());
+            } else {
+                act.runOnUiThread(() -> Toast.makeText(act,
+                        R.string.backup_restore_failed,
+                        Toast.LENGTH_LONG).show());
+            }
+        }, "SicMuLoadBackup").start();
     }
 }

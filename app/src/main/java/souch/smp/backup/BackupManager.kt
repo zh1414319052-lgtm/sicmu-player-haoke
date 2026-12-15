@@ -16,7 +16,7 @@ import java.util.zip.ZipOutputStream
  */
 class BackupManager(private val activity: Activity) {
     @OptIn(InternalSerializationApi::class)
-    fun saveData(uri: Uri, songsToBackup: List<RowSong>) {
+    fun saveData(uri: Uri, songsToBackup: List<RowSong>): Boolean {
         val songEntries = songsToBackup
             .distinctBy { it.getBackupId() }
             .map { song ->
@@ -26,8 +26,7 @@ class BackupManager(private val activity: Activity) {
                 )
             }
 
-        try {
-            // Encode the data class to a JSON string using the explicit serializer
+        return try {
             val backupData = BackupData(rowSongs = songEntries)
             val json = Json {
                 prettyPrint = true
@@ -35,46 +34,41 @@ class BackupManager(private val activity: Activity) {
             }
             val jsonString = json.encodeToString(BackupData.serializer(), backupData)
 
-            // Use the activity's ContentResolver to open an OutputStream and write the data
-            activity.contentResolver.openOutputStream(uri)?.use { outputStream ->
-                ZipOutputStream(outputStream).use { zipOut ->
+            val outputStream = activity.contentResolver.openOutputStream(uri) ?: return false
+            outputStream.use { out ->
+                ZipOutputStream(out).use { zipOut ->
                     val zipEntry = ZipEntry("smp_backup.json")
                     zipOut.putNextEntry(zipEntry)
-                    zipOut.write(jsonString.toByteArray())
+                    zipOut.write(jsonString.toByteArray(Charsets.UTF_8))
                     zipOut.closeEntry()
                 }
             }
+            true
         } catch (e: Exception) {
             e.printStackTrace()
+            false
         }
     }
 
     @OptIn(InternalSerializationApi::class)
     fun loadData(uri: Uri): BackupData? {
         return try {
-            // 1. Open the URI provided by the file picker
+            val json = Json { ignoreUnknownKeys = true }
             activity.contentResolver.openInputStream(uri)?.use { inputStream ->
-                // 2. Wrap the stream to handle the ZIP format
                 ZipInputStream(inputStream).use { zipIn ->
                     var entry = zipIn.nextEntry
-                    // 3. Loop through entries until we find "backup.json"
                     while (entry != null) {
                         if (entry.name == "smp_backup.json") {
-                            // 4. Read the JSON content from the entry
-                            val jsonString = BufferedReader(InputStreamReader(zipIn)).readText()
-
-                            // 5. Decode the JSON string back into our data class
-                            return Json.decodeFromString(BackupData.serializer(), jsonString)
+                            val jsonString = BufferedReader(InputStreamReader(zipIn, Charsets.UTF_8)).readText()
+                            return json.decodeFromString(BackupData.serializer(), jsonString)
                         }
                         entry = zipIn.nextEntry
                     }
                 }
             }
-            // Return null if "backup.json" was not found in the zip
             null
         } catch (e: Exception) {
             e.printStackTrace()
-            // Return null if any error occurs (file not found, parsing error, etc.)
             null
         }
     }

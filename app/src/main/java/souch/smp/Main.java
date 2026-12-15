@@ -1,6 +1,7 @@
 /*
  * SicMu Player - Lightweight music player for Android
  * Copyright (C) 2015  Mathieu Souchaud
+ * Copyright (C) 2026  Haoke Community Optimization
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -33,36 +34,48 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
+import android.os.VibrationEffect;
 import android.os.Vibrator;
+import android.provider.Settings;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.util.Log;
 import android.util.TypedValue;
-import android.view.Gravity;
-import android.view.LayoutInflater;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.AdapterView;
+import android.widget.Button;
+import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
-import android.widget.PopupWindow;
 import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
 import java.util.ArrayList;
+import java.util.Locale;
 import java.util.Timer;
 import java.util.TimerTask;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.widget.TooltipCompat;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
@@ -78,22 +91,18 @@ public class Main extends AppCompatActivity {
     private MusicService musicSrv;
     private Intent playIntent;
     private boolean serviceBound = false;
-    // the app is about to close
     private boolean finishing;
 
+    private final Handler uiHandler = new Handler(Looper.getMainLooper());
     private Timer timer;
     private SeekBar seekbar;
-    // tell whether the seekbar is currently touch by a user
     private boolean touchSeekbar;
     private TextView duration;
     private TextView currDuration;
 
     private ImageButton posButton;
 
-    // true if the user want to disable lockscreen
     private boolean noLock;
-
-    // true if you want to keep the current song played visible
     private boolean followSong;
 
     private boolean seekButtonsOpened;
@@ -102,18 +111,32 @@ public class Main extends AppCompatActivity {
     private boolean hasCoverArt;
 
     private Parameters params;
+    private int appliedThemePref;
 
     private Vibrator vibrator;
-
     private AnimationDrawable appAnimation;
 
     private LinearLayout detailsLayout;
     private LinearLayout seekButtonsLayout;
     private TextView playbackSpeedText;
     private LinearLayout warningLayout;
+    private LinearLayout emptyStateLayout;
+    private TextView emptyStateTitle;
+    private TextView emptyStateSubtitle;
+    private View emptyStateActions;
+
+    // Search UI (GitLab #99)
+    private LinearLayout searchBarLayout;
+    private EditText searchInput;
+    private TextView searchCountText;
+    private ImageButton searchClearButton;
 
     private LinearLayout moreButtonsLayout;
-    private Timer closeMoreButtonsTimer;
+    private final Runnable autoCloseMoreButtonsRunnable = () -> {
+        if (moreButtonsLayout != null) {
+            moreButtonsLayout.setVisibility(View.GONE);
+        }
+    };
 
     private ImageButton albumImage;
     private TextView songTitle, songAlbum, songArtist, songMime, warningText;
@@ -122,74 +145,87 @@ public class Main extends AppCompatActivity {
     private LinearLayout details_right_layout;
     private boolean detailsBigCoverArt;
     private int coverArtNum = 0;
-    private final int EXTERNAL_STORAGE_REQUEST_CODE = 3;
+
+    private static final int AUDIO_PERMISSION_REQUEST_CODE = 3;
+    private static final int ALL_FILES_PERMISSION_REQUEST_CODE = 1024;
+    private static final int SETTINGS_ACTION = 1;
+
+    private boolean hadAudioPermissionOnCreate = false;
+    private Uri pendingExternalUri = null;
+
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(AppLocaleHelper.wrapContext(newBase));
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        params = new ParametersImpl(this);
+        appliedThemePref = params.getTheme();
+        setTheme(Theme.resolveThemeResId(this, appliedThemePref));
+
         super.onCreate(savedInstanceState);
         Log.d("Main", "onCreate");
-
-        params = new ParametersImpl(this);
-
-        hideSystemBars();
-
-        switch (params.getTheme()) {
-            case 1:
-                setTheme(R.style.AppThemeDark);
-                break;
-            case 2:
-                setTheme(R.style.AppThemeWhite);
-                break;
-        }
 
         setContentView(R.layout.activity_main);
         finishing = false;
 
-        songView = (ListView) findViewById(R.id.song_list);
-        playButton = (ImageButton) findViewById(R.id.play_button);
-        // useful only for testing
+        applySystemBarAppearanceAndInsets();
+        hideSystemBars();
+
+        songView = findViewById(R.id.song_list);
+        playButton = findViewById(R.id.play_button);
         playButton.setTag(R.drawable.ic_action_play);
         playButton.setOnTouchListener(touchListener);
 
-        ImageButton gotoButton = (ImageButton) findViewById(R.id.goto_button);
+        ImageButton gotoButton = findViewById(R.id.goto_button);
         gotoButton.setOnTouchListener(touchListener);
         gotoButton.setOnLongClickListener(gotoSongLongListener);
-//        ImageButton lockButton = (ImageButton) findViewById(R.id.lock_button);
-//        lockButton.setOnTouchListener(touchListener);
 
-        posButton = (ImageButton) findViewById(R.id.toggle_seek_buttons);
+        posButton = findViewById(R.id.toggle_seek_buttons);
         seekButtonsOpened = false;
         posButton.setImageDrawable(null);
-        seekButtonsLayout = (LinearLayout) findViewById(R.id.seek_buttons_layout);
+        seekButtonsLayout = findViewById(R.id.seek_buttons_layout);
         seekButtonsLayout.setVisibility(View.GONE);
+
         warningLayout = findViewById(R.id.warning_layout);
         warningLayout.setVisibility(View.GONE);
-        warningLayout.setOnClickListener(view -> {
-            hideWarning();
-        });
-        detailsLayout = (LinearLayout) findViewById(R.id.details_layout);
+        warningText = findViewById(R.id.warning_text);
+
+        emptyStateLayout = findViewById(R.id.empty_state_layout);
+        emptyStateTitle = findViewById(R.id.empty_state_title);
+        emptyStateSubtitle = findViewById(R.id.empty_state_subtitle);
+        emptyStateActions = findViewById(R.id.empty_state_actions);
+
+        searchBarLayout = findViewById(R.id.search_bar_layout);
+        searchInput = findViewById(R.id.search_input);
+        searchCountText = findViewById(R.id.search_count);
+        searchClearButton = findViewById(R.id.search_clear_button);
+        setupSearchInput();
+
+        detailsLayout = findViewById(R.id.details_layout);
         detailsLayout.setVisibility(View.GONE);
         detailsToggledFollowAuto = true;
 
         final int repeatDelta = 260;
-        ImageButton prevButton = (ImageButton) findViewById(R.id.prev_button);
+        ImageButton prevButton = findViewById(R.id.prev_button);
         prevButton.setOnLongClickListener(prevGroupLongListener);
         prevButton.setOnTouchListener(touchListener);
-        ImageButton nextButton = (ImageButton) findViewById(R.id.next_button);
+        ImageButton nextButton = findViewById(R.id.next_button);
         nextButton.setOnLongClickListener(nextGroupLongListener);
         nextButton.setOnTouchListener(touchListener);
 
         RepeatingImageButton seekButton;
-        seekButton = (RepeatingImageButton) findViewById(R.id.m20_button);
+        seekButton = findViewById(R.id.m20_button);
         seekButton.setRepeatListener(rewindListener, repeatDelta);
         seekButton.setOnTouchListener(touchListener);
-        seekButton = (RepeatingImageButton) findViewById(R.id.p20_button);
+        seekButton = findViewById(R.id.p20_button);
         seekButton.setRepeatListener(forwardListener, repeatDelta);
         seekButton.setOnTouchListener(touchListener);
-        seekButton = (RepeatingImageButton) findViewById(R.id.m5_button);
+        seekButton = findViewById(R.id.m5_button);
         seekButton.setRepeatListener(rewindListener, repeatDelta);
         seekButton.setOnTouchListener(touchListener);
-        seekButton = (RepeatingImageButton) findViewById(R.id.p5_button);
+        seekButton = findViewById(R.id.p5_button);
         seekButton.setRepeatListener(forwardListener, repeatDelta);
         seekButton.setOnTouchListener(touchListener);
 
@@ -197,55 +233,41 @@ public class Main extends AppCompatActivity {
         songAlbum = findViewById(R.id.detail_album);
         songArtist = findViewById(R.id.detail_artist);
         songMime = findViewById(R.id.detail_mime);
-        warningText = findViewById(R.id.warning_text);
 
-        askPermission();
-        // permission will be granted in onRequestPermissionsResult callback
-        // and service will be started and bind in that function
+        setupTooltips();
+
+        hadAudioPermissionOnCreate = hasAudioReadPermission();
+        askAudioPermissionIfNeeded();
 
         playIntent = new Intent(this, MusicService.class);
-        startService(playIntent);
-        bindService(playIntent, musicConnection, Context.BIND_AUTO_CREATE);
+        startAndBindMusicService();
 
-        duration = (TextView) findViewById(R.id.duration);
-        currDuration = (TextView) findViewById(R.id.curr_duration);
+        duration = findViewById(R.id.duration);
+        currDuration = findViewById(R.id.curr_duration);
         touchSeekbar = false;
-        seekbar = (SeekBar) findViewById(R.id.seek_bar);
+        seekbar = findViewById(R.id.seek_bar);
         seekbar.setOnSeekBarChangeListener(seekBarChangeListener);
 
         followSong = false;
-
-        vibrator = (Vibrator) this.getSystemService(VIBRATOR_SERVICE);
-
-        // tells the OS that the volume buttons should affect the "media" volume when your application is visible
+        vibrator = (Vibrator) getSystemService(VIBRATOR_SERVICE);
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
 
+        applyRowThemeColors();
 
-        // set the color statically for speed (don't know another prettier method)
-        Row.levelOffset = 14; // todo what?
-        Row.backgroundColor = getColorFromAttr(R.attr.colorRowGroup);
-
-        RowSong.backgroundSongColor = getColorFromAttr(R.attr.colorRowSong);
-        RowSong.normalSongTextColor = getColorFromAttr(R.attr.colorTextNotPlaying);
-        RowSong.normalSongDurationTextColor = getColorFromAttr(R.attr.colorTextNotPlaying);
-
-        RowGroup.normalTextColor = getColorFromAttr(R.attr.colorTextNotPlaying);
-        RowGroup.playingTextColor = getColorFromAttr(R.attr.colorTextPlaying);
-        RowGroup.backgroundOverrideColor = getColorFromAttr(R.attr.colorRowGroup2nd);
-
-        ImageView appButton = (ImageView) findViewById(R.id.app_button);
+        ImageView appButton = findViewById(R.id.app_button);
         appButton.setBackgroundResource(R.drawable.ic_actionbar_launcher_anim);
         appAnimation = (AnimationDrawable) appButton.getBackground();
 
-        albumImage = (ImageButton) findViewById(R.id.album_image);
+        albumImage = findViewById(R.id.album_image);
         albumImage.setVisibility(View.VISIBLE);
         albumImage.setOnTouchListener(new OnSwipeTouchListener(getApplicationContext()) {
             public void onSwipeTop() {
-                if (detailsBigCoverArt == true) {
+                if (detailsBigCoverArt) {
                     detailsBigCoverArt = false;
                     applyBiggerCoverArt();
-                } else
+                } else {
                     toggleDetails(null);
+                }
             }
 
             public void onSwipeRight() {
@@ -256,18 +278,25 @@ public class Main extends AppCompatActivity {
             }
 
             public void onSwipeLeft() {
+                if (rows == null) return;
                 RowSong rowSong = rows.getCurrSong();
-                if (rowSong != null)
-                    rowSong.getAlbumBmpAsync(getApplicationContext(), coverArtNum + 1,
+                if (rowSong != null) {
+                    final int nextIdx = coverArtNum + 1;
+                    rowSong.getAlbumBmpAsync(getApplicationContext(), nextIdx,
                             (rowSongId, imageNum, bitmap) -> {
-                                coverArtNum++;
-                                setCoverArt(rowSongId, imageNum, bitmap);
+                                if (bitmap != null) {
+                                    coverArtNum = nextIdx;
+                                    setCoverArt(rowSongId, imageNum, bitmap);
+                                }
                             });
+                }
             }
 
             public void onSwipeBottom() {
-                detailsBigCoverArt = true;
-                applyBiggerCoverArt();
+                if (!detailsBigCoverArt) {
+                    detailsBigCoverArt = true;
+                    applyBiggerCoverArt();
+                }
             }
 
             public void performClick() {
@@ -275,22 +304,22 @@ public class Main extends AppCompatActivity {
             }
         });
 
-        details_right_layout = (LinearLayout) findViewById(R.id.details_right_layout);
+        details_right_layout = findViewById(R.id.details_right_layout);
         detailsBigCoverArt = false;
 
-        ratingButtons.add((ImageButton) findViewById(R.id.rating_button_1));
-        ratingButtons.add((ImageButton) findViewById(R.id.rating_button_2));
-        ratingButtons.add((ImageButton) findViewById(R.id.rating_button_3));
-        ratingButtons.add((ImageButton) findViewById(R.id.rating_button_4));
-        ratingButtons.add((ImageButton) findViewById(R.id.rating_button_5));
-        details_rating_layout = (LinearLayout) findViewById(R.id.details_rating);
+        ratingButtons.add(findViewById(R.id.rating_button_1));
+        ratingButtons.add(findViewById(R.id.rating_button_2));
+        ratingButtons.add(findViewById(R.id.rating_button_3));
+        ratingButtons.add(findViewById(R.id.rating_button_4));
+        ratingButtons.add(findViewById(R.id.rating_button_5));
+        details_rating_layout = findViewById(R.id.details_rating);
 
         moreButtonsLayout = findViewById(R.id.more_buttons);
         moreButtonsLayout.setVisibility(View.GONE);
         setShuffleButton();
         setTextSizeButton();
 
-        playbackSpeedText = (TextView) findViewById(R.id.playBackSpeed);
+        playbackSpeedText = findViewById(R.id.playBackSpeed);
         playbackSpeedText.setOnTouchListener(new OnSwipeTouchListener(getApplicationContext()) {
             public void onSwipeTop() {
                 changePlaybackSpeed(0.1f);
@@ -309,84 +338,380 @@ public class Main extends AppCompatActivity {
             }
 
             public void performClick() {
-                Toast.makeText(getApplicationContext(), R.string.explain_playback_speed, Toast.LENGTH_LONG).show();
+                openPlaybackSpeedDialog();
             }
         });
-    }
 
-    private void askPermission() {
-        if (SDK_INT >= Build.VERSION_CODES.R) {
-            askPermissionAndroid11AndAbove();
-        } else {
-            askPermissionBelowAndroid11();
+        if (getIntent() != null && getIntent().getData() != null) {
+            pendingExternalUri = getIntent().getData();
         }
     }
 
-    private void askPermissionAndroid11AndAbove() {
+    private void applySystemBarAppearanceAndInsets() {
+        boolean lightTheme = Theme.isLightTheme(this, appliedThemePref);
+        int barColor = getColorFromAttr(R.attr.colorSurfaceBar);
+        if (SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            getWindow().setStatusBarColor(barColor);
+            getWindow().setNavigationBarColor(barColor);
+        }
+        WindowInsetsControllerCompat insetsController =
+                ViewCompat.getWindowInsetsController(getWindow().getDecorView());
+        if (insetsController != null) {
+            insetsController.setAppearanceLightStatusBars(lightTheme);
+            insetsController.setAppearanceLightNavigationBars(lightTheme);
+        }
+
+        View root = findViewById(R.id.main_layout);
+        ViewCompat.setOnApplyWindowInsetsListener(root, (v, windowInsets) -> {
+            Insets bars = windowInsets.getInsets(
+                    WindowInsetsCompat.Type.systemBars()
+                            | WindowInsetsCompat.Type.displayCutout()
+                            | WindowInsetsCompat.Type.ime());
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            return WindowInsetsCompat.CONSUMED;
+        });
+    }
+
+    private void applyRowThemeColors() {
+        Row.levelOffset = 14;
+        Row.backgroundColor = getColorFromAttr(R.attr.colorRowGroup);
+
+        RowSong.backgroundSongColor = getColorFromAttr(R.attr.colorRowSong);
+        RowSong.backgroundPlayingSongColor = getColorFromAttr(R.attr.colorRowPlayingBg);
+        RowSong.normalSongTextColor = getColorFromAttr(R.attr.colorTextNotPlaying);
+        RowSong.playingSongTextColor = getColorFromAttr(R.attr.colorTextPlaying);
+        RowSong.normalSongDurationTextColor = getColorFromAttr(R.attr.colorTextSecondary);
+
+        RowGroup.normalTextColor = getColorFromAttr(R.attr.colorTextNotPlaying);
+        RowGroup.secondaryTextColor = getColorFromAttr(R.attr.colorTextSecondary);
+        RowGroup.playingTextColor = getColorFromAttr(R.attr.colorTextPlaying);
+        RowGroup.backgroundOverrideColor = getColorFromAttr(R.attr.colorRowGroup2nd);
+    }
+
+    private void setupTooltips() {
+        TooltipCompat.setTooltipText(findViewById(R.id.app_button), getString(R.string.label_details));
+        TooltipCompat.setTooltipText(findViewById(R.id.search_toggle_button), getString(R.string.search_button_desc));
+        TooltipCompat.setTooltipText(findViewById(R.id.play_button), getString(R.string.label_play_pause));
+        TooltipCompat.setTooltipText(findViewById(R.id.prev_button), getString(R.string.label_prev));
+        TooltipCompat.setTooltipText(findViewById(R.id.next_button), getString(R.string.label_next));
+        TooltipCompat.setTooltipText(findViewById(R.id.goto_button), getString(R.string.label_locate));
+        TooltipCompat.setTooltipText(findViewById(R.id.more_button), getString(R.string.label_more));
+        TooltipCompat.setTooltipText(findViewById(R.id.track_looper_button), getString(R.string.label_ab_loop));
+    }
+
+    private void setupSearchInput() {
+        searchInput.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                applySearchFilter(s != null ? s.toString() : "");
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {}
+        });
+
+        searchInput.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_SEARCH
+                    || (event != null && event.getKeyCode() == KeyEvent.KEYCODE_ENTER)) {
+                hideSoftKeyboard();
+                return true;
+            }
+            return false;
+        });
+    }
+
+    private void applySearchFilter(String query) {
+        if (rows == null || songAdt == null) return;
+        rows.setSearchQuery(query);
+        songAdt.notifyDataSetChanged();
+        boolean hasText = query != null && !query.trim().isEmpty();
+        searchClearButton.setVisibility(hasText ? View.VISIBLE : View.GONE);
+        if (hasText) {
+            int count = rows.getSearchResultCount();
+            searchCountText.setText(getString(R.string.search_result_count, count));
+            searchCountText.setVisibility(View.VISIBLE);
+        } else {
+            searchCountText.setVisibility(View.GONE);
+        }
+        updateEmptyAndWarningState();
+    }
+
+    public void toggleSearchBar(View view) {
+        if (searchBarLayout.getVisibility() == View.VISIBLE) {
+            closeSearchBar(view);
+        } else {
+            searchBarLayout.setVisibility(View.VISIBLE);
+            searchInput.requestFocus();
+            showSoftKeyboard(searchInput);
+        }
+    }
+
+    public void clearSearchInput(View view) {
+        searchInput.setText("");
+        searchInput.requestFocus();
+    }
+
+    public void closeSearchBar(View view) {
+        hideSoftKeyboard();
+        searchInput.setText("");
+        if (rows != null) {
+            rows.clearSearch();
+        }
+        searchBarLayout.setVisibility(View.GONE);
+        searchCountText.setVisibility(View.GONE);
+        searchClearButton.setVisibility(View.GONE);
+        if (songAdt != null) {
+            songAdt.notifyDataSetChanged();
+        }
+        updateEmptyAndWarningState();
+    }
+
+    private void showSoftKeyboard(View target) {
+        InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (imm != null && target != null) {
+            imm.showSoftInput(target, InputMethodManager.SHOW_IMPLICIT);
+        }
+    }
+
+    private void hideSoftKeyboard() {
+        InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (imm != null && searchInput != null) {
+            imm.hideSoftInputFromWindow(searchInput.getWindowToken(), 0);
+        }
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (searchBarLayout != null && searchBarLayout.getVisibility() == View.VISIBLE) {
+            closeSearchBar(null);
+            return;
+        }
+        super.onBackPressed();
+    }
+
+    private void startAndBindMusicService() {
+        if (playIntent == null) {
+            playIntent = new Intent(this, MusicService.class);
+        }
+        try {
+            startService(playIntent);
+        } catch (IllegalStateException e) {
+            Log.w("Main", "startService deferred: " + e.getMessage());
+        }
+        if (!serviceBound) {
+            bindService(playIntent, musicConnection, Context.BIND_AUTO_CREATE);
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (intent != null && intent.getData() != null) {
+            Uri uri = intent.getData();
+            if (serviceBound && musicSrv != null && rows != null) {
+                if (rows.setCurrPosFromUri(getApplicationContext(), uri)) {
+                    playAlreadySelectedSong();
+                }
+            } else {
+                pendingExternalUri = uri;
+            }
+        }
+    }
+
+    private boolean hasAudioReadPermission() {
+        if (SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            return ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_AUDIO)
+                    == PackageManager.PERMISSION_GRANTED
+                    || Environment.isExternalStorageManager();
+        } else if (SDK_INT >= Build.VERSION_CODES.R) {
+            return ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE)
+                    == PackageManager.PERMISSION_GRANTED
+                    || Environment.isExternalStorageManager();
+        } else if (SDK_INT >= Build.VERSION_CODES.M) {
+            return ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE)
+                    == PackageManager.PERMISSION_GRANTED;
+        }
+        return true;
+    }
+
+    private void askAudioPermissionIfNeeded() {
+        if (hasAudioReadPermission()) {
+            hideWarning();
+            return;
+        }
+        ArrayList<String> toRequest = new ArrayList<>();
+        if (SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            toRequest.add(Manifest.permission.READ_MEDIA_AUDIO);
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                    != PackageManager.PERMISSION_GRANTED) {
+                toRequest.add(Manifest.permission.POST_NOTIFICATIONS);
+            }
+        } else if (SDK_INT >= Build.VERSION_CODES.R) {
+            toRequest.add(Manifest.permission.READ_EXTERNAL_STORAGE);
+        } else {
+            toRequest.add(Manifest.permission.READ_EXTERNAL_STORAGE);
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                    != PackageManager.PERMISSION_GRANTED) {
+                toRequest.add(Manifest.permission.WRITE_EXTERNAL_STORAGE);
+            }
+        }
+
+        if (!toRequest.isEmpty()) {
+            ActivityCompat.requestPermissions(this,
+                    toRequest.toArray(new String[0]),
+                    AUDIO_PERMISSION_REQUEST_CODE);
+        }
+    }
+
+    public void requestAudioPermissionFromBanner(View view) {
+        if (hasAudioReadPermission()) {
+            reloadLibraryAfterPermission();
+            return;
+        }
+        String audioPerm = SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                ? Manifest.permission.READ_MEDIA_AUDIO
+                : Manifest.permission.READ_EXTERNAL_STORAGE;
+        if (!ActivityCompat.shouldShowRequestPermissionRationale(this, audioPerm) && !hadAudioPermissionOnCreate) {
+            // Try runtime request first; if permanently denied, also allow system app settings
+            askAudioPermissionIfNeeded();
+        } else {
+            askAudioPermissionIfNeeded();
+        }
+    }
+
+    private boolean ensureAllFilesAccessForWriteOrDelete() {
+        if (SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager()) {
+            return true;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.permission_all_files_dialog_title)
+                .setMessage(R.string.permission_all_files_dialog_message)
+                .setPositiveButton(R.string.permission_all_files_open_settings, (dialog, which) -> openAllFilesAccessSettings())
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+        return false;
+    }
+
+    private void openAllFilesAccessSettings() {
         if (SDK_INT >= Build.VERSION_CODES.R) {
-            //Toast.makeText(getApplicationContext(), "askPermissionAndroid11AndAbove", Toast.LENGTH_SHORT).show();
-            if (!Environment.isExternalStorageManager()) {
+            try {
+                Intent intent = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
+                intent.setData(Uri.parse("package:" + getPackageName()));
+                startActivityForResult(intent, ALL_FILES_PERMISSION_REQUEST_CODE);
+            } catch (Exception e) {
                 try {
-                    Intent intent = new Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
-                    intent.addCategory("android.intent.category.DEFAULT");
-                    intent.setData(Uri.parse(String.format("package:%s", getApplicationContext().getPackageName())));
-                    startActivityForResult(intent, EXTERNAL_STORAGE_REQUEST_CODE);
-                } catch (Exception e) {
-                    Intent intent = new Intent();
-                    intent.setAction(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION);
-                    startActivityForResult(intent, EXTERNAL_STORAGE_REQUEST_CODE);
+                    Intent intent = new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION);
+                    startActivityForResult(intent, ALL_FILES_PERMISSION_REQUEST_CODE);
+                } catch (Exception ignored) {
                 }
             }
         }
     }
 
-    void askPermissionBelowAndroid11() {
-        if (ContextCompat.checkSelfPermission(getApplicationContext(),
-                Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED ||
-                ContextCompat.checkSelfPermission(getApplicationContext(),
-                        Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
-            if (ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.READ_EXTERNAL_STORAGE)
-                    || ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.WRITE_EXTERNAL_STORAGE)
-            ) {
-                Log.d("checkSelfPermission", "Permission *_EXTERNAL_STORAGE not granted! Show explanation.");
-                showWarning();
+    private void reloadLibraryAfterPermission() {
+        hideWarning();
+        hadAudioPermissionOnCreate = true;
+        if (rows != null) {
+            rows.reinit();
+        }
+        if (songAdt != null) {
+            songAdt.notifyDataSetChanged();
+        }
+        updateEmptyAndWarningState();
+        unfoldAndscrollToCurrSong();
+    }
+
+    private void updateEmptyAndWarningState() {
+        boolean hasPerm = hasAudioReadPermission();
+        if (!hasPerm) {
+            showWarning();
+            emptyStateLayout.setVisibility(View.GONE);
+            return;
+        }
+        hideWarning();
+        if (rows == null) {
+            emptyStateLayout.setVisibility(View.GONE);
+            return;
+        }
+        if (rows.isSearching()) {
+            if (rows.size() == 0) {
+                emptyStateTitle.setText(R.string.search_no_results);
+                emptyStateSubtitle.setText("");
+                emptyStateSubtitle.setVisibility(View.GONE);
+                emptyStateActions.setVisibility(View.GONE);
+                emptyStateLayout.setVisibility(View.VISIBLE);
+            } else {
+                emptyStateLayout.setVisibility(View.GONE);
             }
-            Log.i("checkSelfPermission", "Permission *_EXTERNAL_STORAGE not granted! Request it.");
-            ActivityCompat.requestPermissions(this,
-                    new String[]{Manifest.permission.READ_EXTERNAL_STORAGE
-                            , Manifest.permission.WRITE_EXTERNAL_STORAGE
-                    },
-                    EXTERNAL_STORAGE_REQUEST_CODE);
         } else {
-            Log.d("RequestPermissionResult", "Permission *_EXTERNAL_STORAGE already granted!");
+            if (rows.size() == 0) {
+                emptyStateTitle.setText(R.string.empty_library_title);
+                emptyStateSubtitle.setText(R.string.empty_library_subtitle);
+                emptyStateSubtitle.setVisibility(View.VISIBLE);
+                emptyStateActions.setVisibility(View.VISIBLE);
+                Button includeAllBtn = findViewById(R.id.empty_include_all_button);
+                if (includeAllBtn != null) {
+                    includeAllBtn.setVisibility(params.getIncludeAllAudio() ? View.GONE : View.VISIBLE);
+                }
+                emptyStateLayout.setVisibility(View.VISIBLE);
+            } else {
+                emptyStateLayout.setVisibility(View.GONE);
+            }
+        }
+    }
+
+    public void rescanFromEmptyState(View view) {
+        Path.rescanWholeAsync(this, () -> {
+            if (!isFinishing() && rows != null) {
+                rows.reinit();
+                if (songAdt != null) songAdt.notifyDataSetChanged();
+                updateEmptyAndWarningState();
+                unfoldAndscrollToCurrSong();
+            }
+        });
+    }
+
+    public void enableAllAudioFromEmptyState(View view) {
+        params.setIncludeAllAudio(true);
+        if (rows != null) {
+            rows.reinit();
+            if (songAdt != null) songAdt.notifyDataSetChanged();
+            updateEmptyAndWarningState();
+            unfoldAndscrollToCurrSong();
         }
     }
 
     private void hideSystemBars() {
+        WindowInsetsControllerCompat windowInsetsController =
+                ViewCompat.getWindowInsetsController(getWindow().getDecorView());
+        if (windowInsetsController == null) {
+            return;
+        }
         if (params.getHideNavigationBar()) {
-            WindowInsetsControllerCompat windowInsetsController =
-                    ViewCompat.getWindowInsetsController(getWindow().getDecorView());
-            if (windowInsetsController == null) {
-                return;
-            }
-            // Configure the behavior of the hidden system bars
             windowInsetsController.setSystemBarsBehavior(
-                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            );
-            // Hide the navigation bar
+                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
             windowInsetsController.hide(WindowInsetsCompat.Type.navigationBars());
+        } else {
+            windowInsetsController.show(WindowInsetsCompat.Type.navigationBars());
         }
     }
 
     public int getColorFromAttr(int attr) {
         TypedValue typedValue = new TypedValue();
-        getTheme().resolveAttribute(attr, typedValue, true);
-        return ContextCompat.getColor(this, typedValue.resourceId);
+        if (getTheme().resolveAttribute(attr, typedValue, true)) {
+            if (typedValue.resourceId != 0) {
+                return ContextCompat.getColor(this, typedValue.resourceId);
+            }
+            return typedValue.data;
+        }
+        return 0;
     }
 
-    // connect to the service
-    private ServiceConnection musicConnection = new ServiceConnection() {
-
+    private final ServiceConnection musicConnection = new ServiceConnection() {
         @Override
         public void onServiceConnected(ComponentName name, IBinder service) {
             Log.d("Main", "onServiceConnected");
@@ -397,66 +722,60 @@ public class Main extends AppCompatActivity {
             Database database = musicSrv.getDatabase();
             database.doesChangelogsMustBeShownAsync((mustBeShown) -> {
                 if (mustBeShown) {
-                    runOnUiThread(() -> showChangelogs());
-                }
-                else {
-                    // show donate if changelogs activity has not be launched
+                    runOnUiThread(() -> {
+                        if (!isFinishing() && !isActivityDestroyed()) {
+                            showChangelogs();
+                        }
+                    });
+                } else {
                     database.doesDonateMustBeShownAsync((donateMustBeShown) -> {
-                        if (donateMustBeShown)
-                            runOnUiThread(() -> showDonate());
+                        if (donateMustBeShown) {
+                            runOnUiThread(() -> {
+                                if (!isFinishing() && !isActivityDestroyed()) {
+                                    showDonate();
+                                }
+                            });
+                        }
                     });
                 }
             });
 
             rows = musicSrv.getRows();
+            if (hasAudioReadPermission() && rows.size() == 0 && !rows.isSearching()) {
+                rows.reinit();
+            }
             songAdt = new RowsAdapter(Main.this, rows, Main.this);
             songView.setAdapter(songAdt);
-            songView.setOnItemClickListener(
-                    (AdapterView<?> parent, View view, int position, long id) -> {
-                        if (!serviceBound)
-                            return;
-
-                        clickOnRow(position);
-                    });
-            songView.setOnItemLongClickListener(
-                    (AdapterView<?> parent, View view, int position, long id) -> {
-                        if (!serviceBound)
-                            return false;
-
-//                        if (!isEditModeEnabled())
-//                            longClickOnRow(position);
-//                        else
-                            longClickOnRowEditMode(position);
-
-                        return true;
-                    });
+            songView.setOnItemClickListener((AdapterView<?> parent, View view, int position, long id) -> {
+                if (!serviceBound) return;
+                clickOnRow(position);
+            });
+            songView.setOnItemLongClickListener((AdapterView<?> parent, View view, int position, long id) -> {
+                if (!serviceBound) return false;
+                longClickOnRowEditMode(position);
+                return true;
+            });
             serviceBound = true;
 
             musicSrv.stopNotification();
             musicSrv.setMainIsVisible(true);
 
-            // listView.getVisiblePosition() is wrong while the listview is not shown.
-            // wait a bit that it is visible (should be replace by sthg like onXXX)
-            (new Timer()).schedule(new TimerTask() {
-                @Override
-                public void run() {
-                    runOnUiThread(firstScroll);
-                }
-            }, 100);
+            updateEmptyAndWarningState();
+
+            uiHandler.postDelayed(firstScroll, 100);
 
             setRepeatButton();
             setSortButton();
             setMinRatingButton();
+            setShuffleButton();
 
-            // Associate app to music files (start music from a file browser)
-            Intent intent = getIntent();
-            Uri uri = intent.getData();
-            String mimeType = intent.getType();
+            Uri uri = pendingExternalUri != null ? pendingExternalUri
+                    : (getIntent() != null ? getIntent().getData() : null);
+            pendingExternalUri = null;
             if (uri != null && !uri.toString().isEmpty()) {
-                Log.d("Main", "Receiving intent with uri: " + uri.toString() + ", mime: " + mimeType);
-                rows = musicSrv.getRows();
+                Log.d("Main", "Receiving intent with uri: " + uri);
                 if (rows.setCurrPosFromUri(getApplicationContext(), uri)) {
-                     playAlreadySelectedSong();
+                    playAlreadySelectedSong();
                 }
             }
             setPlaybackSpeedText();
@@ -469,24 +788,30 @@ public class Main extends AppCompatActivity {
         }
     };
 
+    private boolean isActivityDestroyed() {
+        return SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR1 && isDestroyed();
+    }
+
     private void clickOnRow(int position) {
+        if (rows == null) return;
         coverArtNum = 0;
         Row row = rows.get(position);
         if (row != null) {
-            if (row.getClass() == RowGroup.class) {
-                // vibrate when big font choosed
+            if (row instanceof RowGroup) {
                 if (params.getChoosedTextSize())
                     vibrate();
 
                 rows.invertFold(position);
                 songAdt.notifyDataSetChanged();
-            } else {
+            } else if (row instanceof RowSong) {
                 vibrate();
-
-                rows.selectNearestSong(position);
+                rows.selectSong((RowSong) row);
                 musicSrv.playSong();
                 updatePlayButton();
-                disableTrackLooper();
+                disableTrackLooper(false);
+                if (rows.isSearching()) {
+                    hideSoftKeyboard();
+                }
             }
             scrollToSong(position);
             updateRatings();
@@ -494,8 +819,8 @@ public class Main extends AppCompatActivity {
     }
 
     private void longClickOnRow(int position) {
+        if (rows == null) return;
         vibrate();
-
         coverArtNum = 0;
         rows.selectNearestSong(position);
         playAlreadySelectedSong();
@@ -503,94 +828,74 @@ public class Main extends AppCompatActivity {
     }
 
     private void longClickOnRowEditMode(int position) {
+        if (rows == null) return;
         Row row = rows.get(position);
         if (row != null) {
-            if (row.getClass() == RowGroup.class) {
+            if (row instanceof RowGroup) {
                 openEditGroupMenu(position, (RowGroup) row);
-            } else {
+            } else if (row instanceof RowSong) {
                 openEditSongMenu(position, (RowSong) row);
             }
         }
     }
 
     private void playAlreadySelectedSong() {
+        if (!serviceBound || musicSrv == null) return;
         musicSrv.playSong();
         updatePlayButton();
-        disableTrackLooper();
+        disableTrackLooper(false);
         unfoldAndscrollToCurrSong();
     }
 
     private void updateRatings() {
-        if (serviceBound && MusicService.getEnableRating()) {
+        if (serviceBound && rows != null && MusicService.getEnableRating()) {
             rows.loadRatingsAsync(newRatingLoaded -> {
                 if (newRatingLoaded) {
-                    Log.d("Main", "newRatingLoaded");
-                    runOnUiThread(() -> songAdt.notifyDataSetChanged());
+                    runOnUiThread(() -> {
+                        if (songAdt != null) songAdt.notifyDataSetChanged();
+                    });
                 }
             });
         }
     }
 
     @Override
-    public void onRequestPermissionsResult(int requestCode, String[] permissions,
-                                           int[] grantResults) {
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions,
+                                           @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        switch (requestCode) {
-            case EXTERNAL_STORAGE_REQUEST_CODE:
-                //Toast.makeText(getApplicationContext(), "EXTERNAL_STORAGE_REQUEST_CODE", Toast.LENGTH_SHORT).show();
-                // If request is cancelled, the result arrays are empty.
-                if (grantResults.length > 0 &&
-                        grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                    Log.d("Main","Permission READ_EXTERNAL_STORAGE granted");
-                    if (rows != null)
-                        rows.reinit();
-                    if (songAdt != null)
-                        songAdt.notifyDataSetChanged();
-                    unfoldAndscrollToCurrSong();
-                    hideWarning();
-
-//                    playIntent = new Intent(Main.this, MusicService.class);
-//                    startService(playIntent);
-//                    bindService(playIntent, musicConnection, Context.BIND_AUTO_CREATE);
-                }  else {
-                    Log.e("Main","Permission READ_EXTERNAL_STORAGE refused!");
-                    showWarning();
-                }
-                if (grantResults.length > 1) {
-                    if (grantResults[1] == PackageManager.PERMISSION_GRANTED) {
-                        Log.d("Main", "Permission WRITE_EXTERNAL_STORAGE granted");
-                    } else {
-                        Log.w("Main", "Permission WRITE_EXTERNAL_STORAGE refused!");
-                        showWarning();
-                    }
-                }
-//                playIntent = new Intent(Main.this, MusicService.class);
-//                startService(playIntent);
-//                bindService(playIntent, musicConnection, Context.BIND_AUTO_CREATE);
+        if (requestCode == AUDIO_PERMISSION_REQUEST_CODE) {
+            if (hasAudioReadPermission()) {
+                Log.d("Main", "Audio read permission granted");
+                reloadLibraryAfterPermission();
+            } else {
+                Log.w("Main", "Audio read permission denied");
+                showWarning();
+            }
         }
     }
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == SET_RATING_REQUEST_CODE) {
-            if (SDK_INT >= Build.VERSION_CODES.R) {
-                if (Environment.isExternalStorageManager()) {
-                    Log.i("Main","Permission MANAGE_ALL_FILES_ACCESS_PERMISSION granted");
-                } else {
-                    Log.w("Main","Permission MANAGE_ALL_FILES_ACCESS_PERMISSION refused!");
-                    showWarning();
-                }
+        if (requestCode == AUDIO_PERMISSION_REQUEST_CODE || requestCode == ALL_FILES_PERMISSION_REQUEST_CODE) {
+            if (hasAudioReadPermission()) {
+                reloadLibraryAfterPermission();
+            } else {
+                showWarning();
             }
-        }
-        else if (requestCode == SETTINGS_ACTION) {
-            if (resultCode == SettingsPreferenceFragment.CHANGE_TEXT_SIZE)
+        } else if (requestCode == SETTINGS_ACTION) {
+            if (params.getTheme() != appliedThemePref || resultCode == SettingsPreferenceFragment.CHANGE_THEME) {
+                recreate();
+                return;
+            }
+            if (resultCode == SettingsPreferenceFragment.CHANGE_TEXT_SIZE) {
                 applyTextSize();
-            else if (resultCode == SettingsPreferenceFragment.CHANGE_THEME) {
-                // restart main activity
-                finish();
-                startActivity(getIntent());
             }
+            hideSystemBars();
+            if (songAdt != null) {
+                songAdt.notifyDataSetChanged();
+            }
+            updateEmptyAndWarningState();
         }
     }
 
@@ -598,26 +903,23 @@ public class Main extends AppCompatActivity {
         warningText.setText(R.string.permission_needed);
         warningLayout.setVisibility(View.VISIBLE);
     }
+
     private void hideWarning() {
         warningLayout.setVisibility(View.GONE);
     }
 
     private void showDonate() {
-        Intent intent = new Intent(this, DonateActivity.class);
-        startActivity(intent);
+        startActivity(new Intent(this, DonateActivity.class));
     }
 
     private void showChangelogs() {
-        Intent intent = new Intent(this, ChangelogsActivity.class);
-        startActivity(intent);
+        startActivity(new Intent(this, ChangelogsActivity.class));
     }
 
-    private SeekBar.OnSeekBarChangeListener seekBarChangeListener
-            = new SeekBar.OnSeekBarChangeListener() {
-
+    private final SeekBar.OnSeekBarChangeListener seekBarChangeListener = new SeekBar.OnSeekBarChangeListener() {
         @Override
         public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-            if (seekbar.getVisibility() == TextView.VISIBLE) {
+            if (seekbar.getVisibility() == View.VISIBLE) {
                 setCurrDuration(seekBar.getProgress());
             }
         }
@@ -633,13 +935,9 @@ public class Main extends AppCompatActivity {
                     PlayerState.Started |
                     PlayerState.Paused |
                     PlayerState.PlaybackCompleted;
-            if (serviceBound && musicSrv.isInState(states)) {
-                Log.d("Main", "onStopTrackingTouch setProgress" + RowSong.msToMinutes(seekBar.getProgress()));
-                seekBar.setProgress(seekBar.getProgress());
-                // valid state : {Prepared, Started, Paused, PlaybackCompleted}
+            if (serviceBound && musicSrv != null && musicSrv.isInState(states)) {
                 musicSrv.seekTo(seekBar.getProgress());
             }
-
             touchSeekbar = false;
         }
     };
@@ -649,188 +947,192 @@ public class Main extends AppCompatActivity {
         super.onStart();
         Log.d("Main", "onStart");
 
+        if (params.getTheme() != appliedThemePref) {
+            recreate();
+            return;
+        }
+
         restore();
         applyLock();
 
+        if (!serviceBound) {
+            startAndBindMusicService();
+        }
+
+        if (timer != null) {
+            timer.cancel();
+        }
         timer = new Timer();
         timer.schedule(new TimerTask() {
             @Override
             public void run() {
-                // updateInfo must be run in activity thread
                 runOnUiThread(updateInfo);
             }
         }, 10, 500);
 
-        if (serviceBound) {
-            // if service not bound stopNotification and setMainIsVisible is called onServiceConnected
+        if (serviceBound && musicSrv != null) {
             musicSrv.stopNotification();
             musicSrv.setMainIsVisible(true);
+            if (songAdt != null && songView.getAdapter() == null) {
+                songView.setAdapter(songAdt);
+            }
+            updatePlayButton();
+            updateEmptyAndWarningState();
         }
     }
 
-
     @Override
-    protected void onResume(){
+    protected void onResume() {
         super.onResume();
         Log.d("Main", "onResume");
-
         hideSystemBars();
+        if (!hadAudioPermissionOnCreate && hasAudioReadPermission()) {
+            reloadLibraryAfterPermission();
+        } else {
+            updateEmptyAndWarningState();
+        }
     }
 
     @Override
-    public void onWindowFocusChanged(boolean hasFocus){
+    public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        Log.d("Main", "onWindowFocusChanged");
-
-        hideSystemBars();
+        if (hasFocus) {
+            hideSystemBars();
+        }
     }
-/*
-    @Override
-    protected void onPause(){
-        super.onPause();
-        Log.d("Main", "onPause");
-    }
-*/
 
     @Override
     protected void onStop() {
         super.onStop();
         Log.d("Main", "onStop");
-        timer.cancel();
+        if (timer != null) {
+            timer.cancel();
+            timer = null;
+        }
+        stopCloseMoreButtonsTimer();
         save();
 
-        if (serviceBound) {
-            if (!finishing && musicSrv.playingLaunched())
+        if (serviceBound && musicSrv != null) {
+            // Persist current playback position reliably even when user leaves while playing (#137)
+            musicSrv.saveCurrentPlaybackPosition();
+            if (!finishing && musicSrv.playingLaunched()) {
                 musicSrv.startNotification();
-
+            }
             musicSrv.setMainIsVisible(false);
         }
     }
-
 
     @Override
     protected void onDestroy() {
         super.onDestroy();
         Log.d("Main", "onDestroy");
+        uiHandler.removeCallbacksAndMessages(null);
 
-        if (serviceBound) {
-            // stop the service if not playing music
+        if (serviceBound && musicSrv != null) {
             if (!musicSrv.playingLaunched()) {
                 musicSrv.stopService(playIntent);
-//                if (Flavor.isFlavorFDroid(getApplicationContext())) {
-//                    Toast.makeText(getApplicationContext(),
-//                            getResources().getString(R.string.app_name) + " destroyed.",
-//                            Toast.LENGTH_SHORT).show();
-//                }
             }
-            unbindService(musicConnection);
+            try {
+                unbindService(musicConnection);
+            } catch (IllegalArgumentException ignored) {
+            }
             serviceBound = false;
             musicSrv = null;
         }
     }
 
-
     final Runnable updateInfo = new Runnable() {
         public void run() {
-            if (!serviceBound)
+            if (!serviceBound || musicSrv == null || rows == null)
                 return;
 
-            //Log.d("Main", "updateInfo");
-            if (musicSrv.getRows().getAndSetFileToOpenFound()) {
-                Log.d("Main", "Launching file to open");
-                songAdt.notifyDataSetChanged();
+            if (rows.getAndSetFileToOpenFound()) {
+                if (songAdt != null) songAdt.notifyDataSetChanged();
                 playAlreadySelectedSong();
             }
 
             if (musicSrv.getChanged()) {
-                Log.d("Main", "updateInfo changed");
                 vibrate();
                 updatePlayButton();
-                if (followSong)
+                updateEmptyAndWarningState();
+                if (followSong && !rows.isSearching())
                     unfoldAndscrollToCurrSong();
             } else {
                 if (musicSrv.playingStopped()) {
                     stopPlayButton();
                 } else if (!touchSeekbar && musicSrv.getSeekFinished()) {
                     long currPosMs = musicSrv.getCurrentPositionMs();
-                    //Log.v("Main", "updateInfo setProgress" + RowSong.msToMinutes(currPosMs));
-                    // getCurrentPosition {Idle, Initialized, Prepared, Started, Paused, Stopped, PlaybackCompleted}
                     seekbar.setProgress((int) currPosMs);
+                    setCurrDuration(currPosMs);
                 }
             }
         }
     };
 
     final Runnable firstScroll = () -> {
+        if (isFinishing() || isActivityDestroyed() || !serviceBound) return;
         updatePlayButton();
         unfoldAndscrollToCurrSong();
     };
 
-
     private void updatePlayButton() {
-        if (!serviceBound || musicSrv.playingStopped()) {
-            // MediaPlayer has been destroyed or first start
+        if (!serviceBound || musicSrv == null || musicSrv.playingStopped()) {
             stopPlayButton();
         } else {
             openSeekButtons(seekButtonsOpened);
             if (!musicSrv.playingPaused()) {
                 playButton.setImageResource(R.drawable.ic_action_pause);
                 playButton.setTag(R.drawable.ic_action_pause);
-                appAnimation.start();
+                if (appAnimation != null) appAnimation.start();
             } else {
                 playButton.setImageResource(R.drawable.ic_action_play);
                 playButton.setTag(R.drawable.ic_action_play);
-                appAnimation.stop();
+                if (appAnimation != null) appAnimation.stop();
             }
 
-            RowSong rowSong = rows.getCurrSong();
+            RowSong rowSong = rows != null ? rows.getCurrSong() : null;
             if (rowSong != null) {
                 duration.setText(RowSong.msToMinutes(rowSong.getDurationMs()));
-                duration.setVisibility(TextView.VISIBLE);
+                duration.setVisibility(View.VISIBLE);
                 seekbar.setMax((int) rowSong.getDurationMs());
                 if (!touchSeekbar && musicSrv.getSeekFinished())
                     seekbar.setProgress((int) musicSrv.getCurrentPositionMs());
-                seekbar.setVisibility(TextView.VISIBLE);
+                seekbar.setVisibility(View.VISIBLE);
                 setCurrDuration(musicSrv.getCurrentPositionMs());
             }
         }
         autoOpenCloseDetails();
-
-        songAdt.notifyDataSetChanged();
+        if (songAdt != null) songAdt.notifyDataSetChanged();
     }
 
     private void setCurrDuration(long currDurationMs) {
-        if (params.getShowRemainingTime()) {
+        if (params.getShowRemainingTime() && rows != null) {
             RowSong rowSong = rows.getCurrSong();
             if (rowSong != null) {
-                currDuration.setText("- " +
-                        RowSong.msToMinutes(rowSong.getDurationMs() - currDurationMs));
+                currDuration.setText("-" + RowSong.msToMinutes(Math.max(0, rowSong.getDurationMs() - currDurationMs)));
+                return;
             }
         }
-        else {
-            currDuration.setText(RowSong.msToMinutes(currDurationMs));
-        }
+        currDuration.setText(RowSong.msToMinutes(currDurationMs));
     }
 
     private void stopPlayButton() {
-        duration.setVisibility(TextView.INVISIBLE);
-        seekbar.setVisibility(TextView.INVISIBLE);
+        duration.setVisibility(View.INVISIBLE);
+        seekbar.setVisibility(View.INVISIBLE);
         currDuration.setText(R.string.app_name);
         playButton.setImageResource(R.drawable.ic_action_play);
         playButton.setTag(R.drawable.ic_action_play);
         if (!seekButtonsOpened)
             posButton.setImageDrawable(null);
-        appAnimation.stop();
+        if (appAnimation != null) appAnimation.stop();
     }
-
 
     private void openSeekButtons(boolean open) {
         seekButtonsOpened = open;
         if (open) {
             posButton.setImageResource(R.drawable.ic_action_close_pos);
             seekButtonsLayout.setVisibility(View.VISIBLE);
-        }
-        else {
+        } else {
             posButton.setImageResource(R.drawable.ic_action_open_pos);
             seekButtonsLayout.setVisibility(View.GONE);
         }
@@ -840,15 +1142,9 @@ public class Main extends AppCompatActivity {
         openSeekButtons(!seekButtonsOpened);
     }
 
-
     private void openDetails(boolean open) {
         detailsOpened = open;
-        if (open) {
-            detailsLayout.setVisibility(View.VISIBLE);
-        }
-        else {
-            detailsLayout.setVisibility(View.GONE);
-        }
+        detailsLayout.setVisibility(open ? View.VISIBLE : View.GONE);
     }
 
     public void toggleDetails(View view) {
@@ -858,18 +1154,22 @@ public class Main extends AppCompatActivity {
 
     private void setCoverArt(long rowSongId, int imageNum, Bitmap bitmap) {
         runOnUiThread(() -> {
-            Log.d("Main", "setCoverArt rowSongId=" + rowSongId + " imageNum=" + imageNum);
-            // todo: check id and imageNum ?
+            if (isFinishing() || isActivityDestroyed()) return;
+            RowSong curr = rows != null ? rows.getCurrSong() : null;
+            // Reject stale async cover loads from a previous song (GitLab #144)
+            if (curr != null && curr.getID() != rowSongId) {
+                return;
+            }
             if (bitmap != null) {
                 albumImage.setImageBitmap(bitmap);
-            }
-            else {
+            } else {
                 albumImage.setImageResource(R.drawable.ic_default_coverart);
             }
         });
     }
 
     public void setDetails() {
+        if (rows == null) return;
         RowSong rowSong = rows.getCurrSong();
         if (rowSong != null) {
             String title = rowSong.getTitle();
@@ -885,7 +1185,7 @@ public class Main extends AppCompatActivity {
                 album = rowSong.getYear() + " - " + album;
             songAlbum.setText(album);
 
-            songMime.setText(rowSong.getMime());
+            songMime.setText(rowSong.getMime() != null ? rowSong.getMime() : "");
 
             rowSong.getAlbumBmpAsync(getApplicationContext(), coverArtNum,
                     (rowSongId, imageNum, bitmap) -> setCoverArt(rowSongId, imageNum, bitmap));
@@ -895,64 +1195,51 @@ public class Main extends AppCompatActivity {
     }
 
     private void setRatingDetails() {
-        if (!serviceBound)
+        if (!serviceBound || rows == null)
             return;
         if (MusicService.getEnableRating()) {
             RowSong rowSong = rows.getCurrSong();
             if (rowSong != null) {
                 rowSong.loadRatingAsync((rating, ratingChanged) ->
-                        runOnUiThread(() ->setRatingButtonsDrawable(rating, rating > 0)));
+                        runOnUiThread(() -> setRatingButtonsDrawable(rating, rating > 0)));
             }
-        }
-        else {
-            setRatingButtonsDrawable(0, false);
+        } else {
+            details_rating_layout.setVisibility(View.GONE);
         }
     }
 
     private void setRatingButtonsDrawable(int rating, boolean highlight) {
-//        if (rating <= 0) {
-//            details_rating_layout.setVisibility(View.INVISIBLE);
-//        } else {
-            if (rating < 0)
-                rating = 0;
-            details_rating_layout.setVisibility(View.VISIBLE);
-            for (int i = 0; i < ratingButtons.size(); i++) {
-                int star0 = highlight ? R.drawable.ic_star_0_highlight : R.drawable.ic_star_0;
-                int star5 = highlight ? R.drawable.ic_star_5_highlight : R.drawable.ic_star_5;
-                ratingButtons.get(i).setImageResource(i < rating ? star5 : star0);
-            }
-//        }
+        if (rating < 0) rating = 0;
+        details_rating_layout.setVisibility(View.VISIBLE);
+        int star0 = highlight ? R.drawable.ic_star_0_highlight : R.drawable.ic_star_0;
+        int star5 = highlight ? R.drawable.ic_star_5_highlight : R.drawable.ic_star_5;
+        for (int i = 0; i < ratingButtons.size(); i++) {
+            ratingButtons.get(i).setImageResource(i < rating ? star5 : star0);
+        }
     }
 
     public void autoOpenCloseDetails() {
-        if (!serviceBound)
+        if (!serviceBound || rows == null)
             return;
         RowSong rowSong = rows.getCurrSong();
         if (rowSong != null) {
+            final long expectedSongId = rowSong.getID();
             rowSong.getAlbumBmpAsync(getApplicationContext(), coverArtNum,
                     (rowSongId, imageNum, bitmap) -> {
+                        RowSong latest = rows != null ? rows.getCurrSong() : null;
+                        if (latest == null || latest.getID() != expectedSongId) return;
                         hasCoverArt = bitmap != null;
-                        // the concept of detailsToggledFollowAuto (this is a bit not useful && fishy):
-                        //   - auto mode is enable if details view state (opened or closed) is the same has
-                        //     auto mode would have done.
                         if (detailsToggledFollowAuto)
                             runOnUiThread(() -> openDetails(hasCoverArt));
 
                         if (detailsToggledFollowAuto && !hasCoverArt) {
-                            // set details later in order to not disturb details layouts close animation
-                            timer.schedule(new TimerTask() {
-                                @Override
-                                public void run() {
-                                    runOnUiThread(() -> setDetails());
-                                }
-                            }, 500);
+                            uiHandler.postDelayed(this::setDetails, 350);
                         } else {
-                            runOnUiThread(() -> setDetails());
+                            runOnUiThread(this::setDetails);
                         }
                     });
         }
     }
-
 
     public void toggleBiggerCoverArt(View view) {
         detailsBigCoverArt = !detailsBigCoverArt;
@@ -960,85 +1247,61 @@ public class Main extends AppCompatActivity {
     }
 
     public void applyBiggerCoverArt() {
+        ViewGroup.LayoutParams lp = detailsLayout.getLayoutParams();
         if (detailsBigCoverArt) {
-            // increase cover art size
-            ViewGroup.LayoutParams params = detailsLayout.getLayoutParams();
-            params.height = params.height * 2;
-            detailsLayout.setLayoutParams(params);
-
-            // hide text details
-            albumImage.setLayoutParams(
-                    new LinearLayout.LayoutParams(LinearLayout.LayoutParams.FILL_PARENT,
-                            LinearLayout.LayoutParams.FILL_PARENT, 0f));
-
-            // click on image go back to normal details
-            albumImage.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    toggleBiggerCoverArt(v);
-                }
-            });
+            lp.height = Row.convertDpToPixels(320, getResources());
+            detailsLayout.setLayoutParams(lp);
+            details_right_layout.setVisibility(View.GONE);
+            albumImage.setLayoutParams(new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         } else {
-            // decrease cover art size
-            ViewGroup.LayoutParams params = detailsLayout.getLayoutParams();
-            params.height = params.height / 2;
-            detailsLayout.setLayoutParams(params);
-
-            // show text details
-            albumImage.setLayoutParams(
-                    new LinearLayout.LayoutParams(LinearLayout.LayoutParams.FILL_PARENT,
-                            LinearLayout.LayoutParams.FILL_PARENT, 1f));
-
-            // click on image hide details
-            albumImage.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    toggleDetails(v);
-                }
-            });
+            lp.height = Row.convertDpToPixels(172, getResources());
+            detailsLayout.setLayoutParams(lp);
+            details_right_layout.setVisibility(View.VISIBLE);
+            LinearLayout.LayoutParams imgLp = new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
+            imgLp.rightMargin = Row.convertDpToPixels(10, getResources());
+            albumImage.setLayoutParams(imgLp);
         }
     }
 
     public void deleteSongFile(@NonNull RowSong song) {
-        if (song == rows.getCurrSong())
+        if (rows == null || song == rows.getCurrSong())
             return;
-        String songTitle = song.getPath();
+        if (!ensureAllFilesAccessForWriteOrDelete()) {
+            return;
+        }
+        String songPath = song.getPath();
         new AlertDialog.Builder(this)
                 .setTitle(R.string.action_delete_song)
-                .setMessage(getString(R.string.action_ask_delete_song, songTitle))
+                .setMessage(getString(R.string.action_ask_delete_song, songPath))
                 .setIcon(android.R.drawable.ic_dialog_alert)
                 .setPositiveButton(android.R.string.yes, (dialog, whichButton) -> {
                     if (rows.deleteSongFile(song)) {
-                        songAdt.notifyDataSetChanged();
-                        Toast.makeText(getApplicationContext(),
-                                getString(R.string.action_delete_song_ok, songTitle),
+                        if (songAdt != null) songAdt.notifyDataSetChanged();
+                        updateEmptyAndWarningState();
+                        Toast.makeText(Main.this,
+                                getString(R.string.action_delete_song_ok, songPath),
+                                Toast.LENGTH_LONG).show();
+                    } else {
+                        Toast.makeText(Main.this,
+                                getString(R.string.action_delete_song_nok, songPath),
                                 Toast.LENGTH_LONG).show();
                     }
-                    else {
-                        Toast.makeText(getApplicationContext(),
-                                getString(R.string.action_delete_song_nok, songTitle),
-                                Toast.LENGTH_LONG).show();
-                    }
-                    })
+                })
                 .setNegativeButton(android.R.string.no, null).show();
     }
 
-    private final int SET_RATING_REQUEST_CODE = 1024;
     public void ratingClick(View view) {
+        if (!ensureAllFilesAccessForWriteOrDelete()) {
+            return;
+        }
         for (int i = 0; i < ratingButtons.size(); i++) {
             if (view == ratingButtons.get(i)) {
-                // we cannot unclick the first star, so 0 star means not initialized.
                 rateCurrSong(i + 1);
+                break;
             }
         }
-
-//        int check = ActivityCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE);
-//        if (check == PackageManager.PERMISSION_GRANTED) {
-//            rateCurrSong();
-//        } else {
-//            ActivityCompat.requestPermissions(this,
-//                    new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, SET_RATING_REQUEST_CODE);
-//        }
     }
 
     private void rateCurrSong(int rating) {
@@ -1046,51 +1309,8 @@ public class Main extends AppCompatActivity {
             return;
         rows.rateCurrSong(rating);
         setRatingDetails();
-        songAdt.notifyDataSetChanged();
+        if (songAdt != null) songAdt.notifyDataSetChanged();
     }
-
-//    public void openSongFolder(View view) {
-//        final RowSong song = rows.getCurrSong();
-//        if (song == null)
-//            return;
-//
-//        Uri uri = Uri.fromFile(new File(song.getPath()));
-//        Toast.makeText(getApplicationContext(),
-//                "Opening file " + uri, Toast.LENGTH_LONG).show();
-//        Intent intent = new Intent(Intent.ACTION_VIEW);
-//        intent.setDataAndType(uri, "resource/folder");
-//
-//        if (intent.resolveActivityInfo(getPackageManager(), 0) != null) {
-//            startActivity(intent);
-//        }
-//        else {
-//            intent = new Intent(Intent.ACTION_GET_CONTENT);
-//            intent.addCategory(Intent.CATEGORY_OPENABLE);
-//            intent.setDataAndType(uri, "*/*");
-//            try {
-//                startActivity(intent);
-//            }
-//            catch (android.content.ActivityNotFoundException ex) {
-//                Toast.makeText(getApplicationContext(),
-//                        "Please install a File Manager.", Toast.LENGTH_LONG).show();
-//            }
-//        }
-////        if (intent.resolveActivityInfo(getPackageManager(), 0) != null)
-////            found = true;
-////        if (!found) {
-////            intent = new Intent(Intent.ACTION_GET_CONTENT);
-////            intent.setDataAndType(selectedUri, "*/*");
-////            List<ResolveInfo> apps =
-////                    getPackageManager().queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY);
-////            if (apps.size() > 0)
-////                found = true;
-////        }
-////
-////        if (found) {
-////            startActivity(Intent.createChooser(intent, "Open folder"));
-////            //startActivity(intent);
-////        }
-//    }
 
     private void openEditGroupMenu(int position, @NonNull RowGroup row) {
         AlertDialog.Builder altBld = new AlertDialog.Builder(this);
@@ -1110,10 +1330,14 @@ public class Main extends AppCompatActivity {
                         longClickOnRow(position);
                         break;
                     case 1:
-                        openRateRowMenu(row.getName(), position, false);
+                        if (ensureAllFilesAccessForWriteOrDelete()) {
+                            openRateRowMenu(row.getName(), position, false);
+                        }
                         break;
                     case 2:
-                        openRateRowMenu(row.getName(), position, true);
+                        if (ensureAllFilesAccessForWriteOrDelete()) {
+                            openRateRowMenu(row.getName(), position, true);
+                        }
                         break;
                     case 3:
                         rescan(row);
@@ -1121,62 +1345,53 @@ public class Main extends AppCompatActivity {
                 }
             }
         });
-        AlertDialog alert = altBld.create();
-        alert.show();
+        altBld.create().show();
     }
 
     private String cutLongStringAndDots(String str, int maxLength) {
-        final String dots = "...";
+        if (str == null) return "";
+        final String dots = "…";
         if (str.length() > maxLength) {
-            str = str.substring(0, maxLength - dots.length());
-            str += dots;
+            return str.substring(0, Math.max(0, maxLength - dots.length())) + dots;
         }
         return str;
     }
 
     private void openRateRowMenu(String rowName, int pos, boolean overwriteRating) {
-        if (musicSrv == null)
+        if (musicSrv == null || rows == null)
             return;
         Row row = rows.get(pos);
-        final boolean isRowGroup = row != null && row.getClass() == RowGroup.class;
+        final boolean isRowGroup = row instanceof RowGroup;
 
         AlertDialog.Builder altBld = new AlertDialog.Builder(this);
         altBld.setIcon(R.drawable.ic_star_5_highlight);
-        altBld.setTitle(getString(isRowGroup ? R.string.action_set_rating_folder :  R.string.action_set_rating_song,
+        altBld.setTitle(getString(isRowGroup ? R.string.action_set_rating_folder : R.string.action_set_rating_song,
                 cutLongStringAndDots(rowName, 40)));
-        CharSequence[] items = {
-                "1", "2", "3", "4", "5"
-        };
-        // show song's current rating
-        if (!isRowGroup) {
+        CharSequence[] items = { "1 ★", "2 ★", "3 ★", "4 ★", "5 ★" };
+        if (row instanceof RowSong) {
             int rate = ((RowSong) row).getRating();
             int idx = rate - 1;
             if (idx >= 0 && idx < items.length)
-                items[idx] += " <- " + getString(R.string.current_rating_idx);
+                items[idx] = items[idx] + "  (" + getString(R.string.current_rating_idx) + ")";
         }
-        altBld.setItems(items, (DialogInterface dialog, int itemPos) -> {
-            rows.rateSongs(pos, itemPos + 1, overwriteRating,
-                    (nbChanged, errorMsg) -> {
+        altBld.setItems(items, (DialogInterface dialog, int itemPos) ->
+                rows.rateSongs(pos, itemPos + 1, overwriteRating, (nbChanged, errorMsg) ->
                         runOnUiThread(() -> {
-                            if (errorMsg.isEmpty()) {
+                            if (errorMsg == null || errorMsg.isEmpty()) {
                                 if (nbChanged > 0) {
                                     setRatingDetails();
-                                    songAdt.notifyDataSetChanged();
+                                    if (songAdt != null) songAdt.notifyDataSetChanged();
                                 }
-
-                                if (isRowGroup)
-                                    Toast.makeText(getApplicationContext(),
+                                if (isRowGroup) {
+                                    Toast.makeText(Main.this,
                                             getString(R.string.songs_have_been_rated, nbChanged),
                                             Toast.LENGTH_SHORT).show();
+                                }
+                            } else {
+                                Toast.makeText(Main.this, errorMsg, Toast.LENGTH_LONG).show();
                             }
-                            else {
-                                Toast.makeText(getApplicationContext(), errorMsg, Toast.LENGTH_LONG).show();
-                            }
-                        });
-                    });
-        });
-        AlertDialog alert = altBld.create();
-        alert.show();
+                        })));
+        altBld.create().show();
     }
 
     private void openEditSongMenu(int position, @NonNull RowSong row) {
@@ -1184,84 +1399,108 @@ public class Main extends AppCompatActivity {
         altBld.setIcon(R.drawable.ic_action_edit);
         altBld.setTitle(getString(R.string.ic_action_edit_song,
                 cutLongStringAndDots(row.getTitle(), 40)));
-        ArrayList<String> list = new ArrayList<>();
-        list.add(getString(R.string.action_play));
-        list.add(getString(R.string.action_rate_song));
-        list.add(getString(R.string.show_song_details));
-        //getString(R.string.add_to_playlist),
-        if (row != rows.getCurrSong())
-            list.add(getString(R.string.action_delete_song));
 
-        altBld.setItems(list.toArray(new CharSequence[list.size()]), (DialogInterface dialog, int item) -> {
-            if (musicSrv != null) {
-                switch (item) {
-                    case 0:
-                        clickOnRow(position);
-                        break;
-                    case 1:
+        final ArrayList<String> labels = new ArrayList<>();
+        final ArrayList<Integer> actions = new ArrayList<>();
+        final int ACT_PLAY = 0, ACT_LOCATE = 1, ACT_RATE = 2, ACT_DETAILS = 3, ACT_DELETE = 4;
+
+        labels.add(getString(R.string.action_play));
+        actions.add(ACT_PLAY);
+        if (rows != null && rows.isSearching()) {
+            labels.add(getString(R.string.action_locate_in_tree));
+            actions.add(ACT_LOCATE);
+        }
+        labels.add(getString(R.string.action_rate_song));
+        actions.add(ACT_RATE);
+        labels.add(getString(R.string.show_song_details));
+        actions.add(ACT_DETAILS);
+        if (rows != null && row != rows.getCurrSong()) {
+            labels.add(getString(R.string.action_delete_song));
+            actions.add(ACT_DELETE);
+        }
+
+        altBld.setItems(labels.toArray(new CharSequence[0]), (DialogInterface dialog, int idx) -> {
+            if (musicSrv == null || idx < 0 || idx >= actions.size()) return;
+            switch (actions.get(idx)) {
+                case ACT_PLAY:
+                    clickOnRow(position);
+                    break;
+                case ACT_LOCATE:
+                    locateSongInTree(row);
+                    break;
+                case ACT_RATE:
+                    if (ensureAllFilesAccessForWriteOrDelete()) {
                         openRateRowMenu(row.getTitle(), position, true);
-                        break;
-                    case 2:
-                        showPopupSongInfo(row);
-                        break;
-                    case 3:
-                        deleteSongFile(row);
-                        break;
-                }
+                    }
+                    break;
+                case ACT_DETAILS:
+                    showPopupSongInfo(row);
+                    break;
+                case ACT_DELETE:
+                    deleteSongFile(row);
+                    break;
             }
         });
-        AlertDialog alert = altBld.create();
-        alert.show();
+        altBld.create().show();
+    }
+
+    private void locateSongInTree(@NonNull RowSong row) {
+        closeSearchBar(null);
+        if (rows != null) {
+            rows.selectSong(row);
+            unfoldAndscrollToCurrSong();
+        }
     }
 
     private void showPopupSongInfo(RowSong rowSong) {
-        LayoutInflater inflater = (LayoutInflater)
-                getSystemService(LAYOUT_INFLATER_SERVICE);
-        View popupView = inflater.inflate(R.layout.popup_song_details, null);
+        String ratingText = rowSong.getRating() > 0
+                ? String.valueOf(rowSong.getRating()) + " ★"
+                : getString(R.string.popup_song_rating_unset);
+        String yearText = rowSong.getYear() > 1000
+                ? String.valueOf(rowSong.getYear())
+                : getString(R.string.popup_song_year_unknown);
+        String trackText = rowSong.getTrack() > 0
+                ? String.valueOf(rowSong.getTrack())
+                : getString(R.string.popup_song_track_unknown);
 
-        int width = LinearLayout.LayoutParams.WRAP_CONTENT;
-        int height = LinearLayout.LayoutParams.WRAP_CONTENT;
-        boolean focusable = true; // lets taps outside the popup also dismiss it
-        final PopupWindow popupWindow = new PopupWindow(popupView, width, height, focusable);
+        StringBuilder sb = new StringBuilder();
+        sb.append(getString(R.string.popup_song_title, rowSong.getTitle())).append('\n');
+        sb.append(getString(R.string.popup_song_artist, rowSong.getArtist())).append('\n');
+        sb.append(getString(R.string.popup_song_album, rowSong.getAlbum())).append('\n');
+        sb.append(getString(R.string.popup_song_duration, RowSong.msToMinutes(rowSong.getDurationMs()))).append('\n');
+        sb.append(getString(R.string.popup_song_track, trackText)).append('\n');
+        sb.append(getString(R.string.popup_song_year, yearText)).append('\n');
+        sb.append(getString(R.string.popup_song_rating, ratingText)).append('\n');
+        sb.append(getString(R.string.popup_song_mime, rowSong.getMime() != null ? rowSong.getMime() : "")).append('\n');
+        sb.append(getString(R.string.popup_song_filename, rowSong.getFilename())).append('\n');
+        sb.append(getString(R.string.popup_song_path, rowSong.getPath()));
 
-        popupWindow.showAtLocation(findViewById(R.id.main_layout), Gravity.CENTER, 0, 0);
-        ((TextView) popupView.findViewById(R.id.detail_artist)).setText(
-                getString(R.string.popup_song_artist, rowSong.getArtist()));
-        ((TextView) popupView.findViewById(R.id.detail_album)).setText(
-                getString(R.string.popup_song_album, rowSong.getAlbum()));
-        ((TextView) popupView.findViewById(R.id.detail_title)).setText(
-                getString(R.string.popup_song_title, rowSong.getTitle()));
-        ((TextView) popupView.findViewById(R.id.detail_track)).setText(
-                getString(R.string.popup_song_track, rowSong.getTrack()));
-        ((TextView) popupView.findViewById(R.id.detail_year)).setText(
-                getString(R.string.popup_song_year, rowSong.getYear()));
-        ((TextView) popupView.findViewById(R.id.detail_rating)).setText(
-                getString(R.string.popup_song_rating, rowSong.getRating()));
-        ((TextView) popupView.findViewById(R.id.detail_mime)).setText(
-                getString(R.string.popup_song_mime, rowSong.getMime()));
-        ((TextView) popupView.findViewById(R.id.detail_path)).setText(
-                getString(R.string.popup_song_path, rowSong.getPath()));
-        popupView.setOnTouchListener((view,  event) -> {
-                popupWindow.dismiss();
-                return true;
-            });
+        AlertDialog.Builder builder = new AlertDialog.Builder(this)
+                .setTitle(R.string.popup_song_info_title)
+                .setMessage(sb.toString())
+                .setPositiveButton(R.string.close, null);
+        if (rows != null && rows.isSearching()) {
+            builder.setNeutralButton(R.string.action_locate_in_tree, (d, w) -> locateSongInTree(rowSong));
+        }
+        builder.show();
     }
 
     private void rescan(@NonNull RowGroup rowGroup) {
-        Toast.makeText(getApplicationContext(),
-                getString(R.string.start_rescan) + rowGroup.getPath(),
-                Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, getString(R.string.start_rescan) + rowGroup.getPath(), Toast.LENGTH_SHORT).show();
         Path.scanMediaFolder(getApplicationContext(), rowGroup.getPath(), (String path, Uri uri) ->
-            runOnUiThread(() -> {
-                    Toast.makeText(getApplicationContext(), getString(R.string.rescanned) + path, Toast.LENGTH_LONG).show();
-                    if (rows != null)
+                runOnUiThread(() -> {
+                    Toast.makeText(Main.this, getString(R.string.rescanned) + path, Toast.LENGTH_LONG).show();
+                    if (rows != null) {
                         rows.reinit();
+                        if (songAdt != null) songAdt.notifyDataSetChanged();
+                        updateEmptyAndWarningState();
+                    }
                     unfoldAndscrollToCurrSong();
-                })
-        );
+                }));
     }
 
     private void openSortMenu() {
+        if (rows == null) return;
         AlertDialog.Builder altBld = new AlertDialog.Builder(this);
         altBld.setIcon(getSortResId());
         altBld.setTitle(getString(R.string.action_sort));
@@ -1280,35 +1519,26 @@ public class Main extends AppCompatActivity {
             checkedItem = 2;
 
         altBld.setSingleChoiceItems(items, checkedItem, (DialogInterface dialog, int item) -> {
-            if (musicSrv != null) {
+            if (musicSrv != null && rows != null) {
                 Filter oldFilter = rows.getFilter();
                 switch (item) {
-                    case 0:
-                        rows.setFilter(Filter.TREE);
-                        break;
-                    case 1:
-                        rows.setFilter(Filter.FOLDER);
-                        break;
-                    case 2:
-                        rows.setFilter(Filter.ARTIST);
-                        break;
+                    case 0: rows.setFilter(Filter.TREE); break;
+                    case 1: rows.setFilter(Filter.FOLDER); break;
+                    case 2: rows.setFilter(Filter.ARTIST); break;
                 }
                 if (oldFilter != rows.getFilter()) {
-                    songAdt.notifyDataSetChanged();
+                    if (songAdt != null) songAdt.notifyDataSetChanged();
                     unfoldAndscrollToCurrSong();
                     setSortButton();
                 }
-                dialog.dismiss(); // dismiss the alertbox after chose option
-//              Toast.makeText(getApplicationContext(),
-//                  getString(R.string.action_sort) + " " + items[item], Toast.LENGTH_SHORT).show();
+                dialog.dismiss();
             }
         });
-        AlertDialog alert = altBld.create();
-        alert.show();
+        altBld.create().show();
     }
 
-
     private void openRepeatMenu() {
+        if (rows == null) return;
         AlertDialog.Builder altBld = new AlertDialog.Builder(this);
         altBld.setIcon(getRepeatResId());
         altBld.setTitle(getString(R.string.action_repeat_title));
@@ -1321,266 +1551,224 @@ public class Main extends AppCompatActivity {
         };
 
         int checkedItem;
-        if (rows.getRepeatMode() == RepeatMode.REPEAT_ALL)
-            checkedItem = 0;
-        else if (rows.getRepeatMode() == RepeatMode.REPEAT_GROUP)
-            checkedItem = 1;
-        else if (rows.getRepeatMode() == RepeatMode.REPEAT_ONE)
-            checkedItem = 2;
-        else if (rows.getRepeatMode() == RepeatMode.REPEAT_NOT)
-            checkedItem = 3;
-        else
-            checkedItem = 4;
+        if (rows.getRepeatMode() == RepeatMode.REPEAT_ALL) checkedItem = 0;
+        else if (rows.getRepeatMode() == RepeatMode.REPEAT_GROUP) checkedItem = 1;
+        else if (rows.getRepeatMode() == RepeatMode.REPEAT_ONE) checkedItem = 2;
+        else if (rows.getRepeatMode() == RepeatMode.REPEAT_NOT) checkedItem = 3;
+        else checkedItem = 4;
 
         altBld.setSingleChoiceItems(items, checkedItem, (DialogInterface dialog, int item) -> {
-            if (musicSrv != null) {
+            if (musicSrv != null && rows != null) {
                 switch (item) {
-                    case 0:
-                        rows.setRepeatMode(RepeatMode.REPEAT_ALL);
-                        break;
-                    case 1:
-                        rows.setRepeatMode(RepeatMode.REPEAT_GROUP);
-                        break;
-                    case 2:
-                        rows.setRepeatMode(RepeatMode.REPEAT_ONE);
-                        break;
-                    case 3:
-                        rows.setRepeatMode(RepeatMode.REPEAT_NOT);
-                        break;
-                    case 4:
-                        rows.setRepeatMode(RepeatMode.STOP_AT_END_OF_TRACK);
-                        break;
+                    case 0: rows.setRepeatMode(RepeatMode.REPEAT_ALL); break;
+                    case 1: rows.setRepeatMode(RepeatMode.REPEAT_GROUP); break;
+                    case 2: rows.setRepeatMode(RepeatMode.REPEAT_ONE); break;
+                    case 3: rows.setRepeatMode(RepeatMode.REPEAT_NOT); break;
+                    case 4: rows.setRepeatMode(RepeatMode.STOP_AT_END_OF_TRACK); break;
                 }
-                dialog.dismiss(); // dismiss the alertbox after chose option
+                dialog.dismiss();
                 setRepeatButton();
-//              Toast.makeText(getApplicationContext(),
-//                  getString(R.string.action_repeat_title) + " " + items[item], Toast.LENGTH_SHORT).show();
             }
         });
-        AlertDialog alert = altBld.create();
-        alert.show();
-    }
-
-    private void openShuffleMenu() {
-        if (musicSrv == null)
-            return;
-
-        AlertDialog.Builder altBld = new AlertDialog.Builder(this);
-        altBld.setIcon(getShuffleResId());
-        altBld.setTitle(getString(R.string.settings_shuffle_title));
-        final CharSequence[] items = {
-                getString(R.string.disabled), getString(R.string.enabled)
-        };
-        altBld.setSingleChoiceItems(items, params.getShuffle() ? 1 : 0, (DialogInterface dialog, int item) -> {
-                params.setShuffle(item == 1);
-                dialog.dismiss(); // dismiss the alertbox after chose option
-                setShuffleButton();
-//              Toast.makeText(getApplicationContext(),
-//                   getString(R.string.settings_shuffle_title) + " " + items[item],
-//                   Toast.LENGTH_SHORT).show();
-            }
-        );
-        AlertDialog alert = altBld.create();
-        alert.show();
+        altBld.create().show();
     }
 
     private void openRatingMenu() {
-        if (musicSrv == null)
-            return;
-
+        if (musicSrv == null) return;
         AlertDialog.Builder altBld = new AlertDialog.Builder(this);
         altBld.setIcon(getMinRatingResId());
         altBld.setTitle(getString(R.string.action_min_rating));
-        final CharSequence[] items = {
-                "1", "2", "3", "4", "5"
-        };
+        final CharSequence[] items = { "1 ★+", "2 ★+", "3 ★+", "4 ★+", "5 ★" };
 
-        altBld.setSingleChoiceItems(items, musicSrv.getMinRating() - 1,
+        altBld.setSingleChoiceItems(items, Math.max(0, Math.min(4, musicSrv.getMinRating() - 1)),
                 (DialogInterface dialog, int item) -> {
-            if (musicSrv != null) {
-                musicSrv.setMinRating(item + 1);
-                setMinRatingButton();
-                dialog.dismiss(); // dismiss the alertbox after chose option
-//              Toast.makeText(getApplicationContext(),
-//                  getString(R.string.action_rating) + " " + items[item],
-//                  Toast.LENGTH_SHORT).show();
+                    if (musicSrv != null) {
+                        musicSrv.setMinRating(item + 1);
+                        setMinRatingButton();
+                        dialog.dismiss();
+                    }
+                });
+        altBld.create().show();
+    }
+
+    private void openPlaybackSpeedDialog() {
+        if (SDK_INT < Build.VERSION_CODES.M) {
+            Toast.makeText(this, R.string.playback_speed_unsupported, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (!serviceBound || musicSrv == null) return;
+        final float[] presets = { 0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f, 2.5f };
+        final CharSequence[] labels = { "0.5x", "0.75x", "1.0x", "1.25x", "1.5x", "1.75x", "2.0x", "2.5x" };
+        float curr = musicSrv.getPlaybackSpeed();
+        int checked = 2;
+        float bestDiff = Float.MAX_VALUE;
+        for (int i = 0; i < presets.length; i++) {
+            float diff = Math.abs(presets[i] - curr);
+            if (diff < bestDiff) {
+                bestDiff = diff;
+                checked = i;
             }
-        });
-        AlertDialog alert = altBld.create();
-        alert.show();
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.playback_speed_dialog_title)
+                .setSingleChoiceItems(labels, checked, (dialog, which) -> {
+                    musicSrv.setPlaybackSpeed(presets[which]);
+                    setPlaybackSpeedText();
+                    Toast.makeText(Main.this,
+                            getString(R.string.playback_speed_toast, labels[which]),
+                            Toast.LENGTH_SHORT).show();
+                    dialog.dismiss();
+                })
+                .show();
     }
 
     private int getRepeatResId() {
-        int res;
+        if (rows == null) return R.drawable.ic_menu_repeat_all;
         switch (rows.getRepeatMode()) {
-            case REPEAT_ONE: res = R.drawable.ic_menu_repeat_one; break;
-            case REPEAT_GROUP: res = R.drawable.ic_menu_repeat_group; break;
-            case REPEAT_ALL: res = R.drawable.ic_menu_repeat_all; break;
-            case REPEAT_NOT: res = R.drawable.ic_menu_repeat_not; break;
-            default: res = R.drawable.ic_menu_stop_at_end_of_track;
+            case REPEAT_ONE: return R.drawable.ic_menu_repeat_one;
+            case REPEAT_GROUP: return R.drawable.ic_menu_repeat_group;
+            case REPEAT_ALL: return R.drawable.ic_menu_repeat_all;
+            case REPEAT_NOT: return R.drawable.ic_menu_repeat_not;
+            default: return R.drawable.ic_menu_stop_at_end_of_track;
         }
-        return res;
     }
 
     private int getTextSizeResId() {
-        if (params.getChoosedTextSize())
-            return R.drawable.ic_menu_text_big;
-        else
-            return R.drawable.ic_menu_text_regular;
+        return params.getChoosedTextSize() ? R.drawable.ic_menu_text_big : R.drawable.ic_menu_text_regular;
     }
 
     private int getSortResId() {
-        int res;
+        if (rows == null) return R.drawable.ic_menu_tree;
         switch (rows.getFilter()) {
-            case ARTIST: res = R.drawable.ic_menu_artist; break;
-            case FOLDER: res = R.drawable.ic_menu_folder; break;
-            default: res = R.drawable.ic_menu_tree;
+            case ARTIST: return R.drawable.ic_menu_artist;
+            case FOLDER: return R.drawable.ic_menu_folder;
+            default: return R.drawable.ic_menu_tree;
         }
-        return res;
     }
 
     private int getMinRatingResId() {
-        int res;
+        if (musicSrv == null) return R.drawable.ic_star_1_highlight;
         switch (musicSrv.getMinRating()) {
-            case 5: res = R.drawable.ic_star_5_highlight; break;
-            case 4: res = R.drawable.ic_star_4_highlight; break;
-            case 3: res = R.drawable.ic_star_3_highlight; break;
-            case 2: res = R.drawable.ic_star_2_highlight; break;
-            default: res = R.drawable.ic_star_1_highlight;
+            case 5: return R.drawable.ic_star_5_highlight;
+            case 4: return R.drawable.ic_star_4_highlight;
+            case 3: return R.drawable.ic_star_3_highlight;
+            case 2: return R.drawable.ic_star_2_highlight;
+            default: return R.drawable.ic_star_1_highlight;
         }
-        return res;
     }
 
     private int getShuffleResId() {
-        if (params.getShuffle())
-            return R.drawable.ic_menu_shuffle;
-        else
-            return R.drawable.ic_menu_no_shuffle;
+        return params.getShuffle() ? R.drawable.ic_menu_shuffle : R.drawable.ic_menu_no_shuffle;
     }
 
     private void setRepeatButton() {
         ImageView img = findViewById(R.id.repeat_button);
-        img.setImageResource(getRepeatResId());
+        if (img != null) img.setImageResource(getRepeatResId());
     }
 
     private void setTextSizeButton() {
         ImageView img = findViewById(R.id.text_size_button);
-        img.setImageResource(getTextSizeResId());
+        if (img != null) img.setImageResource(getTextSizeResId());
     }
 
     private void setSortButton() {
         ImageView img = findViewById(R.id.sort_button);
-        img.setImageResource(getSortResId());
+        if (img != null) img.setImageResource(getSortResId());
     }
 
     private void setShuffleButton() {
-        ImageButton shuffleButton = findViewById(R.id.shuffle_button);
-        shuffleButton.setImageResource(getShuffleResId());
+        ImageView shuffleButton = findViewById(R.id.shuffle_button);
+        if (shuffleButton != null) shuffleButton.setImageResource(getShuffleResId());
     }
 
     private void setMinRatingButton() {
         ImageView img = findViewById(R.id.rating_button);
-        img.setImageResource(getMinRatingResId());
+        if (img != null) img.setImageResource(getMinRatingResId());
     }
 
     public void applyLock() {
-//        ImageButton lockButton = (ImageButton) findViewById(R.id.lock_button);
-        if(noLock) {
+        if (noLock) {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD);
-//            lockButton.setImageResource(R.drawable.ic_action_unlocked);
-        }
-        else {
+        } else {
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD);
-//            lockButton.setImageResource(R.drawable.ic_action_locked);
         }
     }
 
     public void fold() {
-        if(musicSrv != null) {
+        if (musicSrv != null && rows != null) {
+            if (rows.isSearching()) {
+                closeSearchBar(null);
+            }
             rows.fold();
-            songAdt.notifyDataSetChanged();
+            if (songAdt != null) songAdt.notifyDataSetChanged();
             unfoldAndscrollToCurrSong();
         }
     }
 
     public void unfold() {
-        if(musicSrv != null) {
+        if (musicSrv != null && rows != null) {
             rows.unfold();
-            songAdt.notifyDataSetChanged();
+            if (songAdt != null) songAdt.notifyDataSetChanged();
             scrollToCurrSong();
         }
     }
 
     public void playOrPause(View view) {
-        if(!serviceBound)
+        if (!serviceBound || musicSrv == null)
             return;
 
         if (musicSrv.isInState(PlayerState.Started)) {
-            // valid state {Started, Paused, PlaybackCompleted}
-            // if the player is between idle and prepared state, it will not be paused!
             musicSrv.pause();
+        } else if (musicSrv.isInState(PlayerState.Paused)) {
+            musicSrv.start();
+        } else {
+            musicSrv.playSong();
         }
-        else {
-            if (musicSrv.isInState(PlayerState.Paused)) {
-                // previously paused. Valid state {Prepared, Started, Paused, PlaybackCompleted}
-                musicSrv.start();
-            }
-            else {
-                musicSrv.playSong();
-            }
-        }
-
         updatePlayButton();
     }
 
-    public void playNext(View view){
-        if(!serviceBound)
+    public void playNext(View view) {
+        if (!serviceBound || musicSrv == null)
             return;
 
         coverArtNum = 0;
         musicSrv.playNext();
         updatePlayButton();
-        disableTrackLooper();
-        if(followSong)
+        disableTrackLooper(false);
+        if (followSong && rows != null && !rows.isSearching())
             unfoldAndscrollToCurrSong();
     }
 
-    public void playPrev(View view){
-        if(!serviceBound)
+    public void playPrev(View view) {
+        if (!serviceBound || musicSrv == null)
             return;
 
         coverArtNum = 0;
         musicSrv.playPrev();
         updatePlayButton();
-        disableTrackLooper();
-        if(followSong)
+        disableTrackLooper(false);
+        if (followSong && rows != null && !rows.isSearching())
             unfoldAndscrollToCurrSong();
     }
 
-    public void seek(View view){
-        if(!serviceBound)
+    public void seek(View view) {
+        if (!serviceBound || musicSrv == null)
             return;
         long newPosMs = musicSrv.getCurrentPositionMs();
-        switch (view.getId()) {
-            case R.id.m5_button:
-                newPosMs -= 5*1000;
-                break;
-            case R.id.p5_button:
-                newPosMs += 5*1000;
-                break;
-            case R.id.m20_button:
-            case R.id.m20_text:
-                newPosMs -= 20*1000;
-                break;
-            case R.id.p20_button:
-            case R.id.p20_text:
-                newPosMs += 20*1000;
-                break;
+        int viewId = view.getId();
+        if (viewId == R.id.m5_button) {
+            newPosMs -= 5000;
+        } else if (viewId == R.id.p5_button) {
+            newPosMs += 5000;
+        } else if (viewId == R.id.m20_button || viewId == R.id.m20_text) {
+            newPosMs -= 20000;
+        } else if (viewId == R.id.p20_button || viewId == R.id.p20_text) {
+            newPosMs += 20000;
         }
 
-        newPosMs = newPosMs < 0 ? 0 : newPosMs;
-
-        if (newPosMs >= musicSrv.getDurationMs())
+        newPosMs = Math.max(0, newPosMs);
+        int dur = musicSrv.getDurationMs();
+        if (dur > 0 && newPosMs >= dur)
             playNext(null);
         else
             musicSrv.seekTo(newPosMs);
@@ -1589,214 +1777,175 @@ public class Main extends AppCompatActivity {
     private final long trackLooperDisabledVal = -1;
     private long trackLooperAPosMs = trackLooperDisabledVal;
     private long trackLooperBPosMs = trackLooperDisabledVal;
-    public void trackLooperClick(View view)
-    {
-        if (!serviceBound)
+
+    public void trackLooperClick(View view) {
+        if (!serviceBound || musicSrv == null)
             return;
         ImageButton trackLooperBtn = findViewById(R.id.track_looper_button);
         if (trackLooperAPosMs == trackLooperDisabledVal) {
             trackLooperAPosMs = musicSrv.getCurrentPositionMs();
             trackLooperBtn.setImageResource(R.drawable.ic_track_looper_a);
-        }
-        else if (trackLooperBPosMs == trackLooperDisabledVal) {
-            trackLooperBPosMs = musicSrv.getCurrentPositionMs();
-            musicSrv.enableTrackLooper(trackLooperAPosMs, trackLooperBPosMs);
-            trackLooperBtn.setImageResource(R.drawable.ic_track_looper_ab);
-        }
-        else {
-            disableTrackLooper();
+            Toast.makeText(this,
+                    getString(R.string.track_looper_set_a, RowSong.msToMinutes(trackLooperAPosMs)),
+                    Toast.LENGTH_SHORT).show();
+        } else if (trackLooperBPosMs == trackLooperDisabledVal) {
+            long candidateB = musicSrv.getCurrentPositionMs();
+            if (musicSrv.enableTrackLooper(trackLooperAPosMs, candidateB)) {
+                trackLooperBPosMs = candidateB;
+                trackLooperBtn.setImageResource(R.drawable.ic_track_looper_ab);
+                Toast.makeText(this,
+                        getString(R.string.track_looper_set_ab,
+                                RowSong.msToMinutes(trackLooperAPosMs),
+                                RowSong.msToMinutes(trackLooperBPosMs)),
+                        Toast.LENGTH_SHORT).show();
+            } else {
+                Toast.makeText(this, R.string.track_looper_invalid_range, Toast.LENGTH_SHORT).show();
+            }
+        } else {
+            disableTrackLooper(true);
         }
     }
-    
-    public void disableTrackLooper()
-    {
+
+    public void disableTrackLooper() {
+        disableTrackLooper(false);
+    }
+
+    public void disableTrackLooper(boolean showToast) {
+        boolean wasActive = trackLooperAPosMs != trackLooperDisabledVal;
         trackLooperAPosMs = trackLooperDisabledVal;
         trackLooperBPosMs = trackLooperDisabledVal;
-        if (serviceBound)
+        if (serviceBound && musicSrv != null)
             musicSrv.disableTrackLooper();
         ImageButton trackLooperBtn = findViewById(R.id.track_looper_button);
-        trackLooperBtn.setImageResource(R.drawable.ic_track_looper);
+        if (trackLooperBtn != null)
+            trackLooperBtn.setImageResource(R.drawable.ic_track_looper);
+        if (showToast && wasActive) {
+            Toast.makeText(this, R.string.track_looper_off, Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void changePlaybackSpeed(float step) {
-        if (serviceBound) {
+        if (SDK_INT < Build.VERSION_CODES.M) {
+            Toast.makeText(this, R.string.playback_speed_unsupported, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (serviceBound && musicSrv != null) {
             musicSrv.changePlaybackSpeed(step);
             setPlaybackSpeedText();
         }
     }
+
     private void setPlaybackSpeedText() {
-        if (serviceBound) {
-            DecimalFormat decimalFormat = new DecimalFormat("#0.0x");
-            decimalFormat.setDecimalSeparatorAlwaysShown(true);
-            playbackSpeedText.setText(decimalFormat.format(musicSrv.getPlaybackSpeed()));
+        if (serviceBound && musicSrv != null && playbackSpeedText != null) {
+            DecimalFormat decimalFormat = new DecimalFormat("0.##x", DecimalFormatSymbols.getInstance(Locale.US));
+            float speed = musicSrv.getPlaybackSpeed();
+            String formatted = Math.abs(speed - Math.round(speed)) < 0.01f
+                    ? String.format(Locale.US, "%.1fx", speed)
+                    : decimalFormat.format(speed);
+            playbackSpeedText.setText(formatted);
         }
     }
 
-    private View.OnTouchListener touchListener = new View.OnTouchListener() {
-        @Override
-        public boolean onTouch(View v, MotionEvent event) {
-            if (event.getAction() == MotionEvent.ACTION_DOWN) {
-                vibrate();
+    private final View.OnTouchListener touchListener = (v, event) -> {
+        if (event.getAction() == MotionEvent.ACTION_DOWN) {
+            vibrate();
+        }
+        return false;
+    };
+
+    private final View.OnLongClickListener gotoSongLongListener = v -> {
+        fold();
+        return true;
+    };
+
+    private final View.OnLongClickListener nextGroupLongListener = v -> {
+        if (!serviceBound || musicSrv == null) return false;
+        coverArtNum = 0;
+        musicSrv.playNextGroup();
+        updatePlayButton();
+        disableTrackLooper(false);
+        if (followSong && rows != null && !rows.isSearching())
+            unfoldAndscrollToCurrSong();
+        return true;
+    };
+
+    private final View.OnLongClickListener prevGroupLongListener = v -> {
+        if (!serviceBound || musicSrv == null) return false;
+        coverArtNum = 0;
+        musicSrv.playPrevGroup();
+        updatePlayButton();
+        disableTrackLooper(false);
+        if (followSong && rows != null && !rows.isSearching())
+            unfoldAndscrollToCurrSong();
+        return true;
+    };
+
+    private final RepeatingImageButton.RepeatListener rewindListener = (view, durationMs, repeatcount) -> {
+        if (repeatcount <= 0 || !serviceBound || musicSrv == null) return;
+        long newPosMs = Math.max(0, musicSrv.getCurrentPositionMs() - getSeekOffsetMs(view, durationMs));
+        musicSrv.seekTo(newPosMs);
+    };
+
+    private long getSeekOffsetMs(View view, long durationMs) {
+        int viewId = view.getId();
+        if (viewId == R.id.m5_button || viewId == R.id.p5_button) {
+            return 5000;
+        } else if (viewId == R.id.m20_button || viewId == R.id.m20_text
+                || viewId == R.id.p20_button || viewId == R.id.p20_text) {
+            if (durationMs < 5000) {
+                return durationMs * 10;
+            } else {
+                return 50000 + (durationMs - 5000) * 40;
             }
-            return false;
         }
-    };
+        return 0;
+    }
 
-    private View.OnLongClickListener gotoSongLongListener = new View.OnLongClickListener() {
-        @Override
-        public boolean onLongClick(View v) {
-            fold();
-            return true;
-        }
-    };
-
-    private View.OnLongClickListener nextGroupLongListener = new View.OnLongClickListener() {
-        @Override
-        public boolean onLongClick(View v) {
-            if(!serviceBound)
-                return false;
-
-            coverArtNum = 0;
-            musicSrv.playNextGroup();
-            updatePlayButton();
-            disableTrackLooper();
-            if(followSong)
-                unfoldAndscrollToCurrSong();
-
-            return true;
-        }
-    };
-
-    private View.OnLongClickListener prevGroupLongListener = new View.OnLongClickListener() {
-        @Override
-        public boolean onLongClick(View v) {
-            if(!serviceBound)
-                return false;
-
-            coverArtNum = 0;
-            musicSrv.playPrevGroup();
-            updatePlayButton();
-            disableTrackLooper();
-            if(followSong)
-                unfoldAndscrollToCurrSong();
-
-            return true;
-        }
-    };
-
-    private RepeatingImageButton.RepeatListener rewindListener =
-        new RepeatingImageButton.RepeatListener() {
-            /**
-             * This method will be called repeatedly at roughly the interval
-             * specified in setRepeatListener(), for as long as the button
-             * is pressed.
-             *
-             * @param view           The button as a View.
-             * @param duration    The number of milliseconds the button has been pressed so far.
-             * @param repeatcount The number of previous calls in this sequence.
-             *                    If this is going to be the last call in this sequence (i.e. the user
-             *                    just stopped pressing the button), the value will be -1.
-             */
-            public void onRepeat(View view, long duration, int repeatcount) {
-                Log.d("Main", "-- repeatcount: " + repeatcount + " duration: " + duration);
-                if (repeatcount <= 0)
-                    return;
-
-                long newPosMs = musicSrv.getCurrentPositionMs() - getSeekOffsetSec(view, duration);
-                Log.d("Main", "<-- currpos: " + musicSrv.getCurrentPositionMs() + " seekto: " + newPosMs);
-                newPosMs = newPosMs < 0 ? 0 : newPosMs;
-                musicSrv.seekTo(newPosMs);
-            }
-        };
-
-        private long getSeekOffsetSec(View view, long duration) {
-            long offsetMs = 0;
-            switch (view.getId()) {
-                case R.id.m5_button:
-                case R.id.p5_button:
-                    offsetMs = 5000;
-                    break;
-                case R.id.m20_button:
-                case R.id.m20_text:
-                case R.id.p20_button:
-                case R.id.p20_text:
-                    if (duration < 5000) {
-                        // seek at 10x speed for the first 5 seconds
-                        offsetMs = duration * 10;
-                    } else {
-                        // seek at 40x after that
-                        offsetMs = 50000 + (duration - 5000) * 40;
-                    }
-                    break;
-            }
-            return offsetMs;
-        }
-
-    private RepeatingImageButton.RepeatListener forwardListener =
-        new RepeatingImageButton.RepeatListener() {
-            public void onRepeat(View view, long duration, int repeatcount) {
-                Log.d("Main", "-- repeatcount: " + repeatcount + " duration: " + duration);
-
-                if (repeatcount <= 0)
-                    return;
-
-                long newPosMs = musicSrv.getCurrentPositionMs() + getSeekOffsetSec(view, duration);
-                Log.d("Main", "--> currpos: " + musicSrv.getCurrentPositionMs() + " seekto: " + newPosMs);
-                if (newPosMs >= musicSrv.getDurationMs())
-                    playNext(null);
-                else
-                    musicSrv.seekTo(newPosMs);
-        }
+    private final RepeatingImageButton.RepeatListener forwardListener = (view, durationMs, repeatcount) -> {
+        if (repeatcount <= 0 || !serviceBound || musicSrv == null) return;
+        long newPosMs = musicSrv.getCurrentPositionMs() + getSeekOffsetMs(view, durationMs);
+        int dur = musicSrv.getDurationMs();
+        if (dur > 0 && newPosMs >= dur)
+            playNext(null);
+        else
+            musicSrv.seekTo(newPosMs);
     };
 
     public void gotoCurrSong(View view) {
+        if (rows != null && rows.isSearching()) {
+            closeSearchBar(null);
+        }
         unfoldAndscrollToCurrSong();
     }
 
     public void toggleMoreButtons(View view) {
-        //ImageButton more_button = findViewById(R.id.more_button);
         if (isEditModeEnabled()) {
             stopCloseMoreButtonsTimer();
-
             moreButtonsLayout.setVisibility(View.GONE);
-            //more_button.setImageResource(R.drawable.ic_action_note);
         } else {
             moreButtonsLayout.setVisibility(View.VISIBLE);
-
             startCloseMoreButtonsTimer();
-            //more_button.setImageResource(R.drawable.ic_action_edit);
         }
     }
+
     private boolean isEditModeEnabled() {
         return moreButtonsLayout.getVisibility() == View.VISIBLE;
     }
 
     private void startCloseMoreButtonsTimer() {
         stopCloseMoreButtonsTimer();
-
-        closeMoreButtonsTimer = new Timer();
-        closeMoreButtonsTimer.schedule(new TimerTask() {
-            @Override
-            public void run() {
-                runOnUiThread(() -> moreButtonsLayout.setVisibility(View.GONE));
-            }
-        }, 16 * 1000);
+        uiHandler.postDelayed(autoCloseMoreButtonsRunnable, 16_000L);
     }
+
     private void stopCloseMoreButtonsTimer() {
-        if (closeMoreButtonsTimer != null) {
-            closeMoreButtonsTimer.cancel();
-            closeMoreButtonsTimer = null;
-        }
+        uiHandler.removeCallbacks(autoCloseMoreButtonsRunnable);
     }
 
-
-    private final int SETTINGS_ACTION = 1;
     public void openSettings(View view) {
         Intent intent = new Intent(this, SettingsActivity.class);
         startActivityForResult(intent, SETTINGS_ACTION);
         startCloseMoreButtonsTimer();
     }
-
 
     public void openSort(View view) {
         openSortMenu();
@@ -1808,28 +1957,20 @@ public class Main extends AppCompatActivity {
         startCloseMoreButtonsTimer();
     }
 
+    // One-tap Shuffle toggle (GitLab #119) with instant localized Toast feedback
     public void openShuffle(View view) {
-        openShuffleMenu();
+        boolean nextState = !params.getShuffle();
+        params.setShuffle(nextState);
+        setShuffleButton();
+        Toast.makeText(this,
+                nextState ? R.string.shuffle_enabled_toast : R.string.shuffle_disabled_toast,
+                Toast.LENGTH_SHORT).show();
         startCloseMoreButtonsTimer();
     }
 
     public void openTextSize(View view) {
         params.setChooseTextSize(!params.getChoosedTextSize());
-        ImageButton img = findViewById(R.id.text_size_button);
-        int txtChoosed;
-        if (params.getChoosedTextSize()) {
-            img.setImageResource(R.drawable.ic_menu_text_big);
-            txtChoosed = R.string.settings_text_size_bold;
-        }
-        else {
-            img.setImageResource(R.drawable.ic_menu_text_regular);
-            txtChoosed = R.string.settings_text_size_small;
-        }
         applyTextSize();
-//        Toast.makeText(getApplicationContext(),
-//                getString(R.string.settings_text_size) + getString(txtChoosed),
-//                Toast.LENGTH_LONG).show();
-        songAdt.notifyDataSetChanged();
         setTextSizeButton();
         startCloseMoreButtonsTimer();
     }
@@ -1840,104 +1981,59 @@ public class Main extends AppCompatActivity {
     }
 
     public void unfoldAndscrollToCurrSong() {
-        if (rows == null)
-            return;
-        if(rows.unfoldCurrPos())
+        if (rows == null) return;
+        if (rows.unfoldCurrPos() && songAdt != null)
             songAdt.notifyDataSetChanged();
         scrollToSong(rows.getCurrPos());
         updateRatings();
     }
 
     public void scrollToCurrSong() {
-        scrollToSong(rows.getCurrPos());
+        if (rows != null) {
+            scrollToSong(rows.getCurrPos());
+        }
     }
 
-    // this method could be improved, code is a bit obscure :-)
     public void scrollToSong(int gotoSong) {
-        Log.d("Main", "scrollToSong getCurrPos:" + gotoSong);
-
-        if(rows.size() == 0 || gotoSong < 0 || gotoSong >= rows.size())
+        if (rows == null || rows.size() == 0 || gotoSong < 0 || gotoSong >= rows.size())
             return;
 
         int first = songView.getFirstVisiblePosition();
         int last = songView.getLastVisiblePosition();
         int nbRow = last - first;
-        // on ListView startup getVisiblePosition gives strange result
         if (nbRow < 0) {
             nbRow = 1;
             last = first + 1;
         }
-        Log.d("Main", "scrollToSong first: " + first + " last: " + last + " nbRow: " + nbRow);
 
-        // to show a bit of songItems before or after the cur song
-        int showAroundTop = nbRow / 5;
-        showAroundTop = showAroundTop < 1 ? 1 : showAroundTop;
-        // show more song after the gotoSong
-        int showAroundBottom = nbRow / 2;
-        showAroundBottom = showAroundBottom < 1 ? 1 : showAroundBottom;
-        Log.d("Main", "scrollToSong showAroundTop: " + showAroundTop + " showAroundBottom: " + showAroundBottom);
+        int showAroundTop = Math.max(1, nbRow / 5);
+        int showAroundBottom = Math.max(1, nbRow / 2);
 
-
-        // how far from top or bottom border the song is
         int offset = 0;
-        if(gotoSong > last)
-            offset = gotoSong - last;
-        if(gotoSong < first)
-            offset = first - gotoSong;
+        if (gotoSong > last) offset = gotoSong - last;
+        if (gotoSong < first) offset = first - gotoSong;
 
-        // deactivate smooth if too far
-        int smoothMaxOffset = 50;
-        if(offset > smoothMaxOffset) {
-            // setSelection set position at top of the screen
-            gotoSong -= showAroundTop;
-            if(gotoSong < 0)
-                gotoSong = 0;
+        if (offset > 50) {
+            gotoSong = Math.max(0, gotoSong - showAroundTop);
             songView.setSelection(gotoSong);
-        }
-        else {
-            // smoothScrollToPosition only make position visible
-            if(gotoSong + showAroundBottom >= last) {
-                gotoSong += showAroundBottom;
-                if(gotoSong >= rows.size())
-                    gotoSong = rows.size() - 1;
-            }
-            else {
-                gotoSong -= showAroundTop;
-                if(gotoSong < 0)
-                    gotoSong = 0;
+        } else {
+            if (gotoSong + showAroundBottom >= last) {
+                gotoSong = Math.min(rows.size() - 1, gotoSong + showAroundBottom);
+            } else {
+                gotoSong = Math.max(0, gotoSong - showAroundTop);
             }
             songView.smoothScrollToPosition(gotoSong);
         }
-
-        Log.d("Main", "scrollToSong position:" + gotoSong);
     }
-
-
 
     public MusicService getMusicSrv() {
         return musicSrv;
     }
 
-/*
-    @Override
-    public boolean onKeyLongPress(int keyCode, KeyEvent event) {
-        switch (keyCode) {
-            case KeyEvent.KEYCODE_BACK:
-                Log.d("Main", "Exit app");
-                finishing = true;
-                finish();
-                return true;
-        }
-        return super.onKeyDown(keyCode, event);
-    }
-*/
-
     public void applyTextSize() {
-        int textSize;
-        if (!params.getChoosedTextSize())
-            textSize = params.getNormalTextSize();
-        else
-            textSize = params.getBigTextSize();
+        int textSize = !params.getChoosedTextSize()
+                ? params.getNormalTextSize()
+                : params.getBigTextSize();
 
         RowSong.textSize = textSize;
         RowGroup.textSize = (int) (textSize * params.getTextSizeRatio());
@@ -1956,9 +2052,16 @@ public class Main extends AppCompatActivity {
     }
 
     private void vibrate() {
-        if (params.getVibrate())
-            vibrator.vibrate(20);
+        if (!params.getVibrate() || vibrator == null) return;
+        try {
+            if (SDK_INT >= Build.VERSION_CODES.O) {
+                vibrator.vibrate(VibrationEffect.createOneShot(18, VibrationEffect.DEFAULT_AMPLITUDE));
+            } else {
+                @SuppressWarnings("deprecation")
+                long dur = 18;
+                vibrator.vibrate(dur);
+            }
+        } catch (Exception ignored) {
+        }
     }
 }
-
-

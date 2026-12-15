@@ -1,18 +1,19 @@
 /*
  * SicMu Player - Lightweight music player for Android
  * Copyright (C) 2015  Mathieu Souchaud
+ * Copyright (C) 2026  Haoke Community Optimization
  *
  * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General License as published by
+ * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
  *
  * This program is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General License for more details.
+ * GNU General Public License for more details.
  *
- * You should have received a copy of the GNU General License
+ * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
@@ -39,6 +40,8 @@ public interface Parameters {
     void setSongPos(int songPos);
     int getSongPosId();
     void setSongPosId(int songPosId);
+    long getSongPosSongId();
+    void setSongPosSongId(long songId);
 
     Filter getFilter();
     void setFilter(Filter filter);
@@ -47,6 +50,10 @@ public interface Parameters {
     void setRepeatMode(RepeatMode repeatMode);
 
     String getRootFolders();
+    boolean getRootFoldersFilter();
+    boolean getIncludeAllAudio();
+    void setIncludeAllAudio(boolean includeAll);
+    boolean getWrapTitles();
 
     int getDefaultFold();
 

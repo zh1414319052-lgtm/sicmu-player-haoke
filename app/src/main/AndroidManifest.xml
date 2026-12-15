@@ -2,6 +2,7 @@
 <!--
   SicMu Player - Lightweight music player for Android
   Copyright (C) 2015  Mathieu Souchaud
+  Copyright (C) 2026  Haoke Community Optimization
 
   This program is free software: you can redistribute it and/or modify
   it under the terms of the GNU General Public License as published by
@@ -20,30 +21,27 @@
     xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"/>
-    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
-    <!--
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>
-    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
-    New Scoped storage enforcement shit :
-    - if targeting >= 30
-      https://stackoverflow.com/questions/62782648/android-11-scoped-storage-permissions
-      bear in mind that if you intend to distribute your app on the Play Store (and perhaps elsewhere),
-      you will need to justify the reason for requesting MANAGE_EXTERNAL_STORAGE permission.
-      <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>
-      <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
-    - if targeting < 30, that works with WRITE_EXTERNAL_STORAGE but :
-      Starting in November 2021, app updates will be required to target API level 30 or above and adjust for behavioral changes in Android 11.
-      https://developer.android.com/google/play/requirements/target-sdk
-    -> screwed by google fuckers
-    -->
-    <uses-permission android:name="android.permission.VIBRATE"/>
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <!-- Standard runtime audio read permission on Android 13+ (API 33+) -->
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <!-- Notification controls permission on Android 13+ (API 33+) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Legacy storage read/write permissions for Android 12 and below -->
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="29" />
+    <!-- Optional on Android 11+: only requested on-demand when writing ID3 ratings or deleting files -->
+    <uses-permission
+        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
 
     <application
+        android:name=".SicMuApplication"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -55,8 +53,8 @@
             android:name=".Main"
             android:label="@string/app_name"
             android:launchMode="singleTop"
-            android:screenOrientation="portrait"
-            android:exported="true" >
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -84,9 +82,9 @@
         <service
             android:name=".MusicService"
             android:foregroundServiceType="mediaPlayback"
-            android:exported="true"> <!-- should be set to false ? -->
+            android:exported="true">
             <intent-filter>
-                <action android:name="android.intent.action.MEDIA_BUTTON"/>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
                 <action android:name="android.media.browse.MediaBrowserService" />
                 <action android:name="android.media.AUDIO_BECOMING_NOISY" />
             </intent-filter>
@@ -96,7 +94,7 @@
             android:name="androidx.media.session.MediaButtonReceiver"
             android:exported="true">
             <intent-filter>
-                <action android:name="android.intent.action.MEDIA_BUTTON"/>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
                 <action android:name="android.media.AUDIO_BECOMING_NOISY" />
             </intent-filter>
         </receiver>
@@ -105,7 +103,7 @@
             android:name=".SettingsActivity"
             android:label="@string/settings_title"
             android:theme="@style/Theme.AppTheme"
-            android:parentActivityName=".Main" >
+            android:parentActivityName=".Main">
             <meta-data
                 android:name="android.support.PARENT_ACTIVITY"
                 android:value="souch.smp.Main" />
@@ -115,7 +113,7 @@
             android:name=".DonateActivity"
             android:label="@string/donate_title"
             android:theme="@style/Theme.AppTheme"
-            android:parentActivityName=".Main" >
+            android:parentActivityName=".Main">
             <meta-data
                 android:name="android.support.PARENT_ACTIVITY"
                 android:value="souch.smp.Main" />
@@ -125,7 +123,7 @@
             android:name=".ChangelogsActivity"
             android:label="@string/changelogs_title"
             android:theme="@style/Theme.AppTheme"
-            android:parentActivityName=".Main" >
+            android:parentActivityName=".Main">
             <meta-data
                 android:name="android.support.PARENT_ACTIVITY"
                 android:value="souch.smp.Main" />

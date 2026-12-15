@@ -1,6 +1,7 @@
 /*
  * SicMu Player - Lightweight music player for Android
  * Copyright (C) 2015  Mathieu Souchaud
+ * Copyright (C) 2026  Haoke Community Optimization
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -18,12 +19,13 @@
 
 package souch.smp;
 
+import android.content.res.Resources;
 import android.graphics.Typeface;
-import android.os.Build;
 import android.support.v4.media.MediaMetadataCompat;
+import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.View;
-import android.widget.RelativeLayout;
+import android.view.ViewGroup;
 import android.widget.TextView;
 
 import java.io.File;
@@ -37,11 +39,12 @@ public class RowGroup extends Row {
     private String path;
     private long totalDurationMs = 0;
     public static Filter rowType;
-    protected static int textSize = 18;
+    protected static int textSize = 16;
     private Parameters params;
 
     // must be set outside before calling setText
     public static int normalTextColor;
+    public static int secondaryTextColor;
     public static int playingTextColor;
     public static int backgroundOverrideColor;
 
@@ -61,14 +64,17 @@ public class RowGroup extends Row {
 
     private void setPath(String path) {
         this.path = "";
-        if (path != null) {
+        if (path != null && !path.isEmpty()) {
             File f = new File(path);
             if (f.exists()) {
-                if (f.isDirectory())
+                if (f.isDirectory()) {
                     this.path = f.getAbsolutePath();
-                else
-                    // if path points to a file get the folder of that path
-                    this.path = f.getParentFile().getAbsolutePath();
+                } else {
+                    File parent = f.getParentFile();
+                    if (parent != null) {
+                        this.path = parent.getAbsolutePath();
+                    }
+                }
             }
         }
     }
@@ -89,130 +95,100 @@ public class RowGroup extends Row {
     public void setView(RowViewHolder holder, Main main, int position) {
         super.setView(holder, main, position);
 
-        float factor = 1.5f;
-        if (main.getMusicSrv().getRows().isLastRow(position))
-            factor = 3f;
-        holder.layout.getLayoutParams().height = convertDpToPixels((int) (textSize * factor),
-                holder.layout.getResources());
+        Resources res = holder.layout.getResources();
+        ViewGroup.LayoutParams lp = holder.layout.getLayoutParams();
+        if (lp != null) {
+            lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+        }
+        int minHeightDp = Math.max(44, (int) (textSize * 2.4f));
+        if (main != null && main.getMusicSrv() != null && main.getMusicSrv().getRows() != null
+                && main.getMusicSrv().getRows().isLastRow(position)) {
+            minHeightDp += 18;
+        }
+        holder.layout.setMinimumHeight(convertDpToPixels(minHeightDp, res));
 
         setText(holder.text);
         setDuration(holder.duration);
         holder.image.setImageDrawable(null);
+        holder.image.setVisibility(View.GONE);
+        holder.ratingStar.setVisibility(View.GONE);
 
-        holder.ratingStar.setVisibility(View.INVISIBLE);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR1) {
-            RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) holder.duration.getLayoutParams();
-            params.addRule(RelativeLayout.ALIGN_PARENT_RIGHT);
-            holder.duration.setLayoutParams(params);
+        if (holder.playingBar != null) {
+            holder.playingBar.setVisibility(isFolded() && isSelected() ? View.VISIBLE : View.INVISIBLE);
         }
 
         if (overrideBackgroundColor && backgroundOverrideColor != 0) {
             setBackgroundColor(holder, backgroundOverrideColor);
-        }
-        else {
+        } else {
             setBackgroundColor(holder, backgroundColor);
         }
     }
 
     private void setText(TextView text) {
-        String prefix = "";
-        if (rowType == Filter.TREE) {
-            if (isFolded())
-                prefix = "| ";
-            else
-                prefix = "\\ ";
-
-        }
+        String prefix = isFolded() ? "▸ " : "▾ ";
         text.setText(prefix + name);
 
-        if (isFolded() && isSelected())
+        if (isFolded() && isSelected()) {
             text.setTextColor(playingTextColor);
-        else
+        } else {
             text.setTextColor(normalTextColor);
+        }
 
-        text.setTextSize(TypedValue.COMPLEX_UNIT_DIP, textSize);
-        //text.setPaintFlags(text.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
-        //text.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        text.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSize);
+        if (params != null && params.getWrapTitles()) {
+            text.setSingleLine(false);
+            text.setMaxLines(2);
+            text.setEllipsize(TextUtils.TruncateAt.END);
+        } else {
+            text.setSingleLine(true);
+            text.setMaxLines(1);
+            text.setEllipsize(TextUtils.TruncateAt.END);
+        }
     }
 
-    static public String msToTime(long durationMs){
+    static public String msToTime(long durationMs) {
+        if (durationMs < 0) durationMs = 0;
         long seconds = durationMs / 1000;
         long minutes = seconds / 60;
         long hours = seconds / 3600;
         if (seconds < 60) {
-            return (seconds < 10 ? "0:0" : "0:")  + seconds;
-        }
-        else if (minutes < 60) {
+            return (seconds < 10 ? "0:0" : "0:") + seconds;
+        } else if (minutes < 60) {
             seconds %= 60;
             return minutes + (seconds < 10 ? ":0" : ":") + seconds;
-        }
-        else {
+        } else {
             seconds %= 60;
             minutes %= 60;
             return hours + (minutes < 10 ? ":0" : ":") + minutes +
                     (seconds < 10 ? ":0" : ":") + seconds;
         }
-//        if (seconds < 60) {
-//            return seconds + "s";
-//        }
-//        else if (seconds < 600) {
-//            seconds = seconds % 60;
-//            return minutes + (seconds < 10 ? "m0" : "m") + seconds;
-//        }
-//        else if (seconds < 3600) {
-//            return minutes + "m";
-//        }
-//        else if (minutes < 60 * 5) {
-//            minutes = minutes % 60;
-//            return hours + (minutes < 10 ? "h0" : "h") + minutes;
-//        }
-//        else {
-//            return hours + "h";
-//        }
     }
 
     private void setDuration(TextView duration) {
-        String rightSpace = getStringOffset();
-        //super.setText(text);
         if (isFolded()) {
-            if (isSelected())
+            if (isSelected()) {
                 duration.setTextColor(playingTextColor);
-            else
-                duration.setTextColor(normalTextColor);
-            if (params.getShowGroupTotalTime())
-                duration.setText(msToTime(totalDurationMs) + " |" + rightSpace);
-            else
-                duration.setText(nbRowSong + " |" + rightSpace);
-        }
-        else {
-            duration.setText("/" + rightSpace);
-            duration.setTextColor(normalTextColor);
-        }
-
-        duration.setTextSize(TypedValue.COMPLEX_UNIT_DIP, textSize);
-        duration.setTypeface(null, typeface == Typeface.ITALIC ? Typeface.NORMAL : typeface);
-        /*
-        duration.setBackgroundColor(Color.argb(0x88, 0x30, 0x30, 0x30));
-        duration.setId(position);
-        duration.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View durationView) {
-                Log.d("Main", "durationView.getId(): " + durationView.getId());
-                durationView.setBackgroundColor(Color.argb(0x88, 0x65, 0x65, 0x65));
-
-                class InvertFold implements Runnable {
-                    View view;
-                    InvertFold(View view) { this.view = view; }
-                    public void run() {
-                        main.invertFold(view.getId());
-                        // todo: reset highlight color for a few ms after invertFold?
-                    }
-                }
-                durationView.postDelayed(new InvertFold(durationView), 200);
+            } else {
+                duration.setTextColor(secondaryTextColor != 0 ? secondaryTextColor : normalTextColor);
             }
-        });
-        */
-    }
+            if (params != null && params.getShowGroupTotalTime()) {
+                duration.setText(msToTime(totalDurationMs));
+            } else {
+                duration.setText(String.valueOf(nbRowSong));
+            }
+        } else {
+            duration.setTextColor(secondaryTextColor != 0 ? secondaryTextColor : normalTextColor);
+            if (params != null && params.getShowGroupTotalTime()) {
+                duration.setText(msToTime(totalDurationMs));
+            } else {
+                duration.setText(String.valueOf(nbRowSong));
+            }
+        }
 
+        float badgeSp = Math.max(12f, textSize * 0.82f);
+        duration.setTextSize(TypedValue.COMPLEX_UNIT_SP, badgeSp);
+        duration.setTypeface(null, Typeface.NORMAL);
+    }
 
     public String toString() {
         return "Group pos: " + genuinePos + " level: " + level + " name: " + name;

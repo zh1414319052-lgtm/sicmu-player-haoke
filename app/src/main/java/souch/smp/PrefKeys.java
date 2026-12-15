@@ -1,6 +1,7 @@
 /*
  * SicMu Player - Lightweight music player for Android
  * Copyright (C) 2015  Mathieu Souchaud
+ * Copyright (C) 2026  Haoke Community Optimization
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -26,6 +27,9 @@ public enum PrefKeys {
     SHAKE_THRESHOLD,
     FILTER,
     ROOT_FOLDERS,
+    ROOT_FOLDERS_FILTER,
+    INCLUDE_ALL_AUDIO,
+    WRAP_TITLES,
     DEFAULT_FOLD,
     UNFOLD_SUBGROUP,
     UNFOLD_SUBGROUP_THRESHOLD,
@@ -38,6 +42,7 @@ public enum PrefKeys {
     SHUFFLE,
     SCROBBLE,
     SONG_POS,
+    SONG_POS_SONG_ID,
     SAVE_SONG_POS,
     REPEAT_MODE,
     ENABLE_RATING,

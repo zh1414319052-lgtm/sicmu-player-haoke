@@ -1,6 +1,7 @@
 /*
  * SicMu Player - Lightweight music player for Android
  * Copyright (C) 2015  Mathieu Souchaud
+ * Copyright (C) 2026  Haoke Community Optimization
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -42,7 +43,6 @@ public class ParametersStub implements Parameters {
         return 1.1f;
     }
 
-
     public long getSongID() {
         return -1;
     }
@@ -63,9 +63,15 @@ public class ParametersStub implements Parameters {
     }
 
     @Override
-    public void setSongPosId(int songPosId) {
+    public void setSongPosId(int songPosId) {}
 
+    @Override
+    public long getSongPosSongId() {
+        return -1L;
     }
+
+    @Override
+    public void setSongPosSongId(long songId) {}
 
     public Filter getFilter() {
         return Filter.FOLDER;
@@ -81,6 +87,23 @@ public class ParametersStub implements Parameters {
         return "";
     }
 
+    @Override
+    public boolean getRootFoldersFilter() {
+        return false;
+    }
+
+    @Override
+    public boolean getIncludeAllAudio() {
+        return false;
+    }
+
+    @Override
+    public void setIncludeAllAudio(boolean includeAll) {}
+
+    @Override
+    public boolean getWrapTitles() {
+        return true;
+    }
 
     public int getDefaultFold() {
         return 0;
@@ -108,7 +131,7 @@ public class ParametersStub implements Parameters {
 
     public boolean getVibrate() { return true; }
 
-    public void setShuffle(boolean shuffle) {};
+    public void setShuffle(boolean shuffle) {}
     public boolean getShuffle() { return false; }
 
     public boolean getScrobble() { return false; }

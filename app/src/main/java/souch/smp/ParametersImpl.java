@@ -1,6 +1,7 @@
 /*
  * SicMu Player - Lightweight music player for Android
  * Copyright (C) 2015  Mathieu Souchaud
+ * Copyright (C) 2026  Haoke Community Optimization
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -23,23 +24,56 @@ import android.content.SharedPreferences;
 import android.preference.PreferenceManager;
 
 public class ParametersImpl implements Parameters {
-    private Context context;
+    private final Context context;
+
     public ParametersImpl(Context context) {
         this.context = context;
     }
 
+    @SuppressWarnings("deprecation")
     private SharedPreferences getPref() {
         return PreferenceManager.getDefaultSharedPreferences(context);
     }
+
     private SharedPreferences.Editor getEditor() {
         return getPref().edit();
+    }
+
+    private int parseIntSafe(String raw, int fallback, int min, int max) {
+        if (raw == null) return fallback;
+        String trimmed = raw.trim();
+        if (trimmed.isEmpty()) return fallback;
+        try {
+            int val = Integer.parseInt(trimmed);
+            if (val < min) return min;
+            if (val > max) return max;
+            return val;
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
+    }
+
+    private float parseFloatSafe(String raw, float fallback, float min, float max) {
+        if (raw == null) return fallback;
+        String trimmed = raw.trim();
+        if (trimmed.isEmpty()) return fallback;
+        try {
+            float val = Float.parseFloat(trimmed);
+            if (Float.isNaN(val) || Float.isInfinite(val)) return fallback;
+            if (val < min) return min;
+            if (val > max) return max;
+            return val;
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
     }
 
     public boolean getNoLock() {
         return getPref().getBoolean(PrefKeys.NO_LOCK.name(), false);
     }
+
     public void setNoLock(boolean noLock) {
-        getEditor().putBoolean(PrefKeys.NO_LOCK.name(), noLock).commit();
+        getEditor().putBoolean(PrefKeys.NO_LOCK.name(), noLock).apply();
     }
 
     public boolean getFollowSong() {
@@ -47,31 +81,35 @@ public class ParametersImpl implements Parameters {
     }
 
     public void setChooseTextSize(boolean big) {
-        getEditor().putBoolean(PrefKeys.TEXT_SIZE_CHOOSED.name(), big).commit();
-    }
-    public boolean getChoosedTextSize() {
-        return getPref().getBoolean(PrefKeys.TEXT_SIZE_CHOOSED.name(),
-                Boolean.valueOf(context.getString(R.string.settings_text_size_choosed_default)));
-    }
-    public int getBigTextSize() {
-        return Integer.valueOf(getPref().getString(PrefKeys.TEXT_SIZE_BIG.name(),
-                context.getString(R.string.settings_text_size_big_default)));
-    }
-    public int getNormalTextSize() {
-        return Integer.valueOf(getPref().getString(PrefKeys.TEXT_SIZE_NORMAL.name(),
-                context.getString(R.string.settings_text_size_regular_default)));
-    }
-    public float getTextSizeRatio() {
-        return Float.valueOf(getPref().getString(PrefKeys.TEXT_SIZE_RATIO.name(),
-                context.getString(R.string.settings_text_size_ratio_default)));
+        getEditor().putBoolean(PrefKeys.TEXT_SIZE_CHOOSED.name(), big).apply();
     }
 
+    public boolean getChoosedTextSize() {
+        return getPref().getBoolean(PrefKeys.TEXT_SIZE_CHOOSED.name(),
+                Boolean.parseBoolean(context.getString(R.string.settings_text_size_choosed_default)));
+    }
+
+    public int getBigTextSize() {
+        int fallback = parseIntSafe(context.getString(R.string.settings_text_size_big_default), 19, 10, 36);
+        return parseIntSafe(getPref().getString(PrefKeys.TEXT_SIZE_BIG.name(), null), fallback, 10, 36);
+    }
+
+    public int getNormalTextSize() {
+        int fallback = parseIntSafe(context.getString(R.string.settings_text_size_regular_default), 15, 10, 36);
+        return parseIntSafe(getPref().getString(PrefKeys.TEXT_SIZE_NORMAL.name(), null), fallback, 10, 36);
+    }
+
+    public float getTextSizeRatio() {
+        float fallback = parseFloatSafe(context.getString(R.string.settings_text_size_ratio_default), 1.1f, 0.8f, 2.0f);
+        return parseFloatSafe(getPref().getString(PrefKeys.TEXT_SIZE_RATIO.name(), null), fallback, 0.8f, 2.0f);
+    }
 
     public long getSongID() {
         return getPref().getLong(PrefKeys.SONG_ID.name(), -1);
     }
+
     public void setSongID(long songID) {
-        getEditor().putLong(PrefKeys.SONG_ID.name(), songID).commit();
+        getEditor().putLong(PrefKeys.SONG_ID.name(), songID).apply();
     }
 
     public boolean getSaveSongPos() {
@@ -81,37 +119,75 @@ public class ParametersImpl implements Parameters {
     public int getSongPos() {
         return getPref().getInt(PrefKeys.SONG_POS.name(), -1);
     }
+
     public void setSongPos(int songPos) {
-        getEditor().putInt(PrefKeys.SONG_POS.name(), songPos).commit();
+        getEditor().putInt(PrefKeys.SONG_POS.name(), songPos).apply();
     }
+
     public int getSongPosId() {
         return getPref().getInt(PrefKeys.SONG_POS_ID.name(), -1);
     }
+
     public void setSongPosId(int songPos) {
-        getEditor().putInt(PrefKeys.SONG_POS_ID.name(), songPos).commit();
+        getEditor().putInt(PrefKeys.SONG_POS_ID.name(), songPos).apply();
+    }
+
+    public long getSongPosSongId() {
+        return getPref().getLong(PrefKeys.SONG_POS_SONG_ID.name(), -1L);
+    }
+
+    public void setSongPosSongId(long songId) {
+        getEditor().putLong(PrefKeys.SONG_POS_SONG_ID.name(), songId).apply();
     }
 
     public Filter getFilter() {
-        return Filter.valueOf(getPref().getString(PrefKeys.FILTER.name(), Filter.TREE.name()));
+        String raw = getPref().getString(PrefKeys.FILTER.name(), Filter.TREE.name());
+        try {
+            return Filter.valueOf(raw);
+        } catch (Exception e) {
+            return Filter.TREE;
+        }
     }
+
     public void setFilter(Filter filter) {
-        getEditor().putString(PrefKeys.FILTER.name(), filter.name()).commit();
+        getEditor().putString(PrefKeys.FILTER.name(), filter.name()).apply();
     }
 
     public RepeatMode getRepeatMode() {
-        return RepeatMode.valueOf(getPref().getString(PrefKeys.REPEAT_MODE.name(), RepeatMode.REPEAT_ALL.name()));
+        String raw = getPref().getString(PrefKeys.REPEAT_MODE.name(), RepeatMode.REPEAT_ALL.name());
+        try {
+            return RepeatMode.valueOf(raw);
+        } catch (Exception e) {
+            return RepeatMode.REPEAT_ALL;
+        }
     }
+
     public void setRepeatMode(RepeatMode repeatMode) {
-        getEditor().putString(PrefKeys.REPEAT_MODE.name(), repeatMode.name()).commit();
+        getEditor().putString(PrefKeys.REPEAT_MODE.name(), repeatMode.name()).apply();
     }
 
     public String getRootFolders() {
         return getPref().getString(PrefKeys.ROOT_FOLDERS.name(), Path.getMusicStoragesStr(context));
     }
 
+    public boolean getRootFoldersFilter() {
+        return getPref().getBoolean(PrefKeys.ROOT_FOLDERS_FILTER.name(), false);
+    }
+
+    public boolean getIncludeAllAudio() {
+        return getPref().getBoolean(PrefKeys.INCLUDE_ALL_AUDIO.name(), false);
+    }
+
+    public void setIncludeAllAudio(boolean includeAll) {
+        getEditor().putBoolean(PrefKeys.INCLUDE_ALL_AUDIO.name(), includeAll).apply();
+    }
+
+    public boolean getWrapTitles() {
+        return getPref().getBoolean(PrefKeys.WRAP_TITLES.name(), true);
+    }
 
     public int getDefaultFold() {
-        return Integer.valueOf(getPref().getString(PrefKeys.DEFAULT_FOLD.name(), "0"));
+        return parseIntSafe(getPref().getString(PrefKeys.DEFAULT_FOLD.name(), "0"), 0, 0, 1);
     }
 
     public boolean getUnfoldSubGroup() {
@@ -119,8 +195,8 @@ public class ParametersImpl implements Parameters {
     }
 
     public int getUnfoldSubGroupThreshold() {
-        return Integer.valueOf(getPref().getString(PrefKeys.UNFOLD_SUBGROUP_THRESHOLD.name(),
-                context.getString(R.string.settings_unfold_subgroup_threshold_default)));
+        int fallback = parseIntSafe(context.getString(R.string.settings_unfold_subgroup_threshold_default), 18, 1, 500);
+        return parseIntSafe(getPref().getString(PrefKeys.UNFOLD_SUBGROUP_THRESHOLD.name(), null), fallback, 1, 500);
     }
 
     public boolean getEnableShake() {
@@ -128,7 +204,7 @@ public class ParametersImpl implements Parameters {
     }
 
     public void setEnableShake(boolean shakeEnabled) {
-        getEditor().putBoolean(PrefKeys.ENABLE_SHAKE.name(), shakeEnabled).commit();
+        getEditor().putBoolean(PrefKeys.ENABLE_SHAKE.name(), shakeEnabled).apply();
     }
 
     public boolean getEnableRating() {
@@ -136,20 +212,21 @@ public class ParametersImpl implements Parameters {
     }
 
     public void setEnableRating(boolean ratingEnabled) {
-        getEditor().putBoolean(PrefKeys.ENABLE_RATING.name(), ratingEnabled).commit();
+        getEditor().putBoolean(PrefKeys.ENABLE_RATING.name(), ratingEnabled).apply();
     }
 
     public int getMinRating() {
-        return getPref().getInt(PrefKeys.MIN_RATING.name(),1);
+        int val = getPref().getInt(PrefKeys.MIN_RATING.name(), 1);
+        return Math.max(1, Math.min(5, val));
     }
 
     public void setMinRating(int rating) {
-        getEditor().putInt(PrefKeys.MIN_RATING.name(), rating).commit();
+        getEditor().putInt(PrefKeys.MIN_RATING.name(), Math.max(1, Math.min(5, rating))).apply();
     }
 
     public float getShakeThreshold() {
-        return Float.valueOf(getPref().getString(PrefKeys.SHAKE_THRESHOLD.name(),
-                context.getString(R.string.settings_default_shake_threshold)));
+        float fallback = parseFloatSafe(context.getString(R.string.settings_default_shake_threshold), 100f, 20f, 500f);
+        return parseFloatSafe(getPref().getString(PrefKeys.SHAKE_THRESHOLD.name(), null), fallback, 20f, 500f);
     }
 
     public boolean getMediaButtonStartAppShake() {
@@ -165,7 +242,7 @@ public class ParametersImpl implements Parameters {
     }
 
     public void setShuffle(boolean shuffle) {
-        getEditor().putBoolean(PrefKeys.SHUFFLE.name(), shuffle).commit();
+        getEditor().putBoolean(PrefKeys.SHUFFLE.name(), shuffle).apply();
     }
 
     public boolean getScrobble() {
@@ -173,7 +250,7 @@ public class ParametersImpl implements Parameters {
     }
 
     public int getSleepDelayM() {
-        return Integer.valueOf(getPref().getString(PrefKeys.SLEEP_DELAY_M.name(), "60"));
+        return parseIntSafe(getPref().getString(PrefKeys.SLEEP_DELAY_M.name(), "60"), 60, 0, 1440);
     }
 
     public boolean getShowFilename() {
@@ -185,11 +262,11 @@ public class ParametersImpl implements Parameters {
     }
 
     public Integer getTheme() {
-        return Integer.valueOf(getPref().getString(PrefKeys.THEME.name(), "0"));
+        return parseIntSafe(getPref().getString(PrefKeys.THEME.name(), String.valueOf(Theme.SYSTEM)), Theme.SYSTEM, 0, Theme.SYSTEM);
     }
 
     public int getUninitializedDefaultRating() {
-        return Integer.valueOf(getPref().getString(PrefKeys.UNINITIALIZED_DEFAULT_RATING.name(), "3"));
+        return parseIntSafe(getPref().getString(PrefKeys.UNINITIALIZED_DEFAULT_RATING.name(), "3"), 3, 1, 5);
     }
 
     public boolean getHideNavigationBar() {

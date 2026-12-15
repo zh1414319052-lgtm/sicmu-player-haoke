@@ -1,6 +1,7 @@
 /*
  * SicMu Player - Lightweight music player for Android
  * Copyright (C) 2015  Mathieu Souchaud
+ * Copyright (C) 2026  Haoke Community Optimization
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -25,6 +26,8 @@ import android.database.Cursor;
 import android.graphics.Typeface;
 import android.media.MediaScannerConnection;
 import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.MediaStore;
 import android.util.Log;
 import android.widget.Toast;
@@ -36,8 +39,8 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Random;
-import java.util.Timer;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import androidx.annotation.NonNull;
@@ -46,39 +49,41 @@ import androidx.annotation.OptIn;
 import kotlinx.serialization.InternalSerializationApi;
 import souch.smp.backup.RowSongEntry;
 
-
 public class Rows {
     Context context;
 
-    private Random random;
-    private ArrayList<Integer> shuffleSavedPos;
+    private final Random random;
+    private final ArrayList<Integer> shuffleSavedPos;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
-    private ContentResolver musicResolver;
-    private Parameters params;
+    private final ContentResolver musicResolver;
+    private final Parameters params;
 
     private Filter filter;
 
     // id of the song at last exiting
     private long savedID;
 
-    // todo: see if another Collection than ArrayList would give better perf and code simplicity
     private ArrayList<Row> rows;
     private ArrayList<Row> rowsUnfolded;
+
+    // Search state (GitLab #99)
+    private String searchQuery = "";
+    private final ArrayList<Row> searchRows = new ArrayList<>();
+
     // current selected position within rowsUnfolded
     // never assign this directly, instead use setCurrPos
     private int currPos;
 
-    private Database database;
-    private AtomicBoolean ratingsMustBeSynchronized, ratingsSynchronizing;
+    private final Database database;
+    private final AtomicBoolean ratingsMustBeSynchronized, ratingsSynchronizing;
 
-    private Resources resources;
-
-    private Timer timer;
+    private final Resources resources;
 
     static final public String defaultStr = "<null>";
     private RepeatMode repeatMode;
 
-    private boolean fileToOpenFound = false;
+    private volatile boolean fileToOpenFound = false;
 
     public Rows(Context context, ContentResolver resolver, Parameters params, Resources resources,
                 Database database) {
@@ -102,37 +107,118 @@ public class Rows {
         init();
     }
 
-    // size of the foldable array
+    public boolean isSearching() {
+        return searchQuery != null && !searchQuery.isEmpty();
+    }
+
+    public String getSearchQuery() {
+        return searchQuery;
+    }
+
+    public void setSearchQuery(String query) {
+        String normalized = query == null ? "" : query.trim();
+        searchQuery = normalized;
+        rebuildSearchResults();
+    }
+
+    public void clearSearch() {
+        searchQuery = "";
+        searchRows.clear();
+    }
+
+    public int getSearchResultCount() {
+        return searchRows.size();
+    }
+
+    public int getTotalSongCount() {
+        int count = 0;
+        for (Row row : rowsUnfolded) {
+            if (row instanceof RowSong) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private void rebuildSearchResults() {
+        searchRows.clear();
+        if (!isSearching()) {
+            return;
+        }
+        String[] tokens = searchQuery.toLowerCase(Locale.ROOT).split("\\s+");
+        for (Row row : rowsUnfolded) {
+            if (!(row instanceof RowSong)) {
+                continue;
+            }
+            RowSong song = (RowSong) row;
+            if (matchesAllTokens(song, tokens)) {
+                searchRows.add(song);
+            }
+        }
+    }
+
+    private boolean matchesAllTokens(RowSong song, String[] tokens) {
+        String title = song.getTitle() != null ? song.getTitle().toLowerCase(Locale.ROOT) : "";
+        String filename = song.getFilename() != null ? song.getFilename().toLowerCase(Locale.ROOT) : "";
+        String artist = song.getArtist() != null ? song.getArtist().toLowerCase(Locale.ROOT) : "";
+        String album = song.getAlbum() != null ? song.getAlbum().toLowerCase(Locale.ROOT) : "";
+        String folder = song.getFolder() != null ? song.getFolder().toLowerCase(Locale.ROOT) : "";
+        for (String token : tokens) {
+            if (token.isEmpty()) continue;
+            boolean matched = title.contains(token)
+                    || filename.contains(token)
+                    || artist.contains(token)
+                    || album.contains(token)
+                    || folder.contains(token);
+            if (!matched) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private ArrayList<Row> activeRows() {
+        return isSearching() ? searchRows : rows;
+    }
+
+    // size of the currently visible list (search results or foldable tree)
     public int size() {
-        return rows.size();
+        return activeRows().size();
     }
 
-    // the user choose a row
-    /*
-    public void select(int pos) {
-        if(rows.get(pos).getClass() == RowSong.class) {
-            setCurrPos(rows.get(pos).getGenuinePos());
-        }
-        else {
-            invertFold(pos);
-        }
-    }
-    */
-
-    // select first song encountered from pos
+    // select first song encountered from visible pos
     public void selectNearestSong(int pos) {
-        Row row = rows.get(pos);
-        while (row.getClass() != RowSong.class)
-            row = rowsUnfolded.get(row.getGenuinePos() + 1);
-        setCurrPos(row.getGenuinePos());
+        Row row = get(pos);
+        if (row == null || rowsUnfolded.isEmpty()) {
+            return;
+        }
+        if (row instanceof RowSong) {
+            setCurrPos(row.getGenuinePos());
+            return;
+        }
+        int idx = row.getGenuinePos();
+        while (idx >= 0 && idx < rowsUnfolded.size() && !(rowsUnfolded.get(idx) instanceof RowSong)) {
+            idx++;
+        }
+        if (idx >= 0 && idx < rowsUnfolded.size()) {
+            setCurrPos(idx);
+        }
     }
 
-    // get row from the foldable array
+    public void selectSong(@NonNull RowSong song) {
+        int pos = song.getGenuinePos();
+        if (pos >= 0 && pos < rowsUnfolded.size() && rowsUnfolded.get(pos) == song) {
+            setCurrPos(pos);
+        }
+    }
+
+    // get row from the visible array
     public Row get(int pos) {
-        Row row = null;
-        if (pos >= 0 && pos < rows.size())
-            row = rows.get(pos);
-        return row;
+        ArrayList<Row> list = activeRows();
+        if (pos >= 0 && pos < list.size()) {
+            return list.get(pos);
+        }
+        return null;
     }
 
     public boolean getAndSetFileToOpenFound() {
@@ -142,9 +228,8 @@ public class Rows {
     }
 
     public static String intentExtraFileScanComplete = "SicMuFileScanned";
-    private MediaScannerConnection.OnScanCompletedListener scanFileCompletedCallback = new MediaScannerConnection.OnScanCompletedListener () {
-        @Override
-        public void onScanCompleted(String path, Uri uri){
+    private final MediaScannerConnection.OnScanCompletedListener scanFileCompletedCallback = (path, uri) -> {
+        mainHandler.post(() -> {
             int pos = -1;
             if (uri != null) {
                 Log.d("Rows", "onScanCompleted file " + path + " found");
@@ -152,89 +237,82 @@ public class Rows {
                 pos = getGenuinePosFromPath(path);
                 if (pos != -1) {
                     setCurrPos(pos);
-                    Log.d("Rows", "onScanCompleted file " + path + " pos setted");
+                    Log.d("Rows", "onScanCompleted file " + path + " pos set");
                     fileToOpenFound = true;
                 }
             }
             if (pos == -1) {
-                String wrn = context.getString(R.string.app_name) + ": playing file " + path + " failed !";
+                Context locCtx = AppLocaleHelper.wrapContext(context);
+                String wrn = locCtx.getString(R.string.open_file_failed, path != null ? path : "");
                 Log.i("Rows", wrn);
-                Toast.makeText(context, wrn, Toast.LENGTH_LONG).show();
+                Toast.makeText(locCtx, wrn, Toast.LENGTH_LONG).show();
             }
-        }
+        });
     };
 
-    public boolean setCurrPosFromUri(Context context, Uri uri)
-    {
+    public boolean setCurrPosFromUri(Context ctx, Uri uri) {
         boolean found = false;
-        String path = Path.getSongPathFromUri(context, uri);
+        String path = Path.getSongPathFromUri(ctx, uri);
         if (path != null) {
             Log.d("MusicService", "getFilePathFromUri -> " + path);
             int pos = getGenuinePosFromPath(path);
             if (pos != -1) {
                 setCurrPos(pos);
                 found = true;
-                // rescan path so that it can see deleted file at next SicMu restart
-                Path.scanMediaFolder(context, path, null);
-            }
-            else {
+                Path.scanMediaFolder(ctx, path, null);
+            } else {
                 Log.d("Rows", "Launch scan file for file " + path);
-                // scan folder first so that when the callback fire the folder is already scanned (hopefully)
-                Path.scanMediaFolder(context, path, null);
-                Path.scanMediaFile(context, path, scanFileCompletedCallback);
+                Path.scanMediaFolder(ctx, path, null);
+                Path.scanMediaFile(ctx, path, scanFileCompletedCallback);
             }
-        }
-        else {
-            String wrn = context.getString(R.string.app_name) + ": playing uri " + uri.toString() + " failed !";
+        } else {
+            Context locCtx = AppLocaleHelper.wrapContext(ctx);
+            String wrn = locCtx.getString(R.string.open_file_failed, uri != null ? uri.toString() : "");
             Log.i("Rows", wrn);
-            Toast.makeText(context, wrn, Toast.LENGTH_LONG).show();
+            mainHandler.post(() -> Toast.makeText(locCtx, wrn, Toast.LENGTH_LONG).show());
         }
         return found;
     }
 
     private int getGenuinePosFromPath(String path) {
-        int pos = -1;
-        // todo: optimize search ?
+        if (path == null) return -1;
         for (int i = 0; i < rowsUnfolded.size(); i++) {
             Row row = rowsUnfolded.get(i);
-            if (row.getClass() == RowSong.class) {
-                //Log.d("MusicService", "path " + ((RowSong) row).getPath());
+            if (row instanceof RowSong) {
                 if (path.equals(((RowSong) row).getPath())) {
-                    pos = row.getGenuinePos();
-                    break;
+                    return row.getGenuinePos();
                 }
             }
         }
-        return pos;
+        return -1;
     }
 
     // get the song currently selected (playing or paused) from the unfoldable array
     public RowSong getCurrSong() {
-        Row row = null;
         if (currPos >= 0 && currPos < rowsUnfolded.size()) {
-            row = rowsUnfolded.get(currPos);
-            if (row.getClass() != RowSong.class)
-                row = null;
+            Row row = rowsUnfolded.get(currPos);
+            if (row instanceof RowSong) {
+                return (RowSong) row;
+            }
         }
-        return (RowSong) row;
+        return null;
     }
 
-    // get the currently selected row (group or song) from the foldable array
+    // get the currently selected row (group or song) from the visible array
     public int getCurrPos() {
-        int pos = -1;
+        ArrayList<Row> list = activeRows();
         Row song = getCurrSong();
-        int i;
-        for (i = 0; i < rows.size(); i++) {
-            Row row = rows.get(i);
+        if (song == null) return -1;
+        for (int i = 0; i < list.size(); i++) {
+            Row row = list.get(i);
             if (row == song ||
-                    (row.getClass() == RowGroup.class &&
+                    (!isSearching() && row instanceof RowGroup &&
                             ((RowGroup) row).isSelected() &&
-                            ((RowGroup) row).isFolded()))
-                break;
+                            ((RowGroup) row).isFolded())) {
+                return i;
+            }
         }
-        if (i < rows.size())
-            pos = i;
-        return pos;
+        return -1;
     }
 
     private void setCurrPos(int pos) {
@@ -245,89 +323,104 @@ public class Rows {
 
     private void setGroupSelectedState(int pos, boolean selected) {
         if (pos >= 0 && pos < rowsUnfolded.size()) {
-            RowGroup group = (RowGroup) rowsUnfolded.get(pos).getParent();
-            while (group != null) {
+            Row parent = rowsUnfolded.get(pos).getParent();
+            while (parent instanceof RowGroup) {
+                RowGroup group = (RowGroup) parent;
                 group.setSelected(selected);
-                group = (RowGroup) group.getParent();
+                parent = group.getParent();
             }
         }
     }
 
     public void moveToRandomSong() {
-        if (rowsUnfolded.size() <= 0)
+        if (rowsUnfolded.isEmpty())
             return;
 
         if (repeatMode == RepeatMode.REPEAT_GROUP) {
+            if (currPos < 0 || currPos >= rowsUnfolded.size())
+                return;
             int firstSongPos = getFirstSongPosInGroup(currPos);
             int lastSongPos = getLastSongPosInGroup(currPos);
             if (lastSongPos <= firstSongPos)
                 return;
             int nbSongInCurGroup = (lastSongPos - firstSongPos) + 1;
 
-            // remove pos not in specified limit
             for (Iterator<Integer> iterator = shuffleSavedPos.iterator(); iterator.hasNext(); ) {
                 int pos = iterator.next();
                 if (pos < firstSongPos || pos > lastSongPos)
                     iterator.remove();
             }
 
-            // save the previously song chosen
             shuffleSavedPos.add(currPos);
             Collections.sort(shuffleSavedPos);
 
-            // reset shuffleSavedPos if we filled it entirely, add only curr pos
-            if (shuffleSavedPos.size() >= nbSongInCurGroup ) {
+            if (shuffleSavedPos.size() >= nbSongInCurGroup) {
                 shuffleSavedPos.clear();
                 shuffleSavedPos.add(currPos);
                 Log.d("Rows", "shuffleSavedPos.clear");
             }
 
-            // random on remaining part
-            int randNum = random.nextInt(nbSongInCurGroup - shuffleSavedPos.size());
-            currPos = randNum + firstSongPos;
-            // shift song already done
-            for (Iterator<Integer> iterator = shuffleSavedPos.iterator(); iterator.hasNext(); ) {
-                int pos = iterator.next();
-                if (pos <= currPos)
-                    currPos++;
+            int remaining = nbSongInCurGroup - shuffleSavedPos.size();
+            if (remaining <= 0) {
+                return;
             }
-        }
-        else {
-            // save the random song chosen
-            shuffleSavedPos.add(currPos);
-
-            int pos;
-            do {
-                pos = random.nextInt(rowsUnfolded.size());
-            } while (pos == currPos || rowsUnfolded.get(pos).getClass() != RowSong.class);
-
-            setGroupSelectedState(currPos, false);
-
-            currPos = pos;
-
-            setGroupSelectedState(currPos, true);
+            int randNum = random.nextInt(remaining);
+            int nextPos = randNum + firstSongPos;
+            for (int pos : shuffleSavedPos) {
+                if (pos <= nextPos)
+                    nextPos++;
+            }
+            if (nextPos >= firstSongPos && nextPos <= lastSongPos && rowsUnfolded.get(nextPos) instanceof RowSong) {
+                setCurrPos(nextPos);
+            }
+        } else {
+            // Guard against 0 or 1 song infinite loop!
+            ArrayList<Integer> candidates = new ArrayList<>();
+            for (int i = 0; i < rowsUnfolded.size(); i++) {
+                if (i != currPos && rowsUnfolded.get(i) instanceof RowSong) {
+                    RowSong candidate = (RowSong) rowsUnfolded.get(i);
+                    if (!params.getEnableRating() || params.getMinRating() <= 1 || candidate.isRatingEnough()) {
+                        candidates.add(i);
+                    }
+                }
+            }
+            if (candidates.isEmpty()) {
+                // Fallback without rating filter if all other tracks filtered out
+                for (int i = 0; i < rowsUnfolded.size(); i++) {
+                    if (i != currPos && rowsUnfolded.get(i) instanceof RowSong) {
+                        candidates.add(i);
+                    }
+                }
+            }
+            if (candidates.isEmpty()) {
+                return;
+            }
+            if (currPos >= 0) {
+                shuffleSavedPos.add(currPos);
+            }
+            int nextPos = candidates.get(random.nextInt(candidates.size()));
+            setCurrPos(nextPos);
         }
     }
 
-    // return the pos of the last song belonging to the given songPos group
     int getLastSongPosInGroup(int songPos) {
+        if (songPos < 0 || songPos >= rowsUnfolded.size()) return songPos;
         Row currParent = rowsUnfolded.get(songPos).parent;
         songPos++;
-        // if next row is the end of the list or a group or a different group, we reached another group
         while (songPos < rowsUnfolded.size() &&
-                rowsUnfolded.get(songPos).getClass() == RowSong.class &&
+                rowsUnfolded.get(songPos) instanceof RowSong &&
                 rowsUnfolded.get(songPos).parent == currParent) {
             songPos++;
         }
         return songPos - 1;
     }
 
-    // return the pos of the first song belonging to the given songPos group
     int getFirstSongPosInGroup(int songPos) {
+        if (songPos < 0 || songPos >= rowsUnfolded.size()) return songPos;
         Row currParent = rowsUnfolded.get(songPos).parent;
         songPos--;
-        while (songPos > 0 &&
-                rowsUnfolded.get(songPos).getClass() == RowSong.class &&
+        while (songPos >= 0 &&
+                rowsUnfolded.get(songPos) instanceof RowSong &&
                 rowsUnfolded.get(songPos).parent == currParent) {
             songPos--;
         }
@@ -340,83 +433,95 @@ public class Rows {
                 getLastSongPosInGroup(song.getGenuinePos()) == song.getGenuinePos();
     }
 
-    // go back to previous random song done
     public void moveToRandomSongBack() {
-        if (rowsUnfolded.size() <= 0)
+        if (rowsUnfolded.isEmpty())
             return;
 
         boolean backOk = false;
-        if (shuffleSavedPos.size() > 0) {
+        while (!shuffleSavedPos.isEmpty()) {
             int pos = shuffleSavedPos.remove(shuffleSavedPos.size() - 1);
-            // check
-            if (pos < rowsUnfolded.size() && rowsUnfolded.get(pos).getClass() == RowSong.class) {
+            if (pos >= 0 && pos < rowsUnfolded.size() && rowsUnfolded.get(pos) instanceof RowSong) {
                 backOk = true;
-                setGroupSelectedState(currPos, false);
-                currPos = pos;
-                setGroupSelectedState(currPos, true);
+                setCurrPos(pos);
+                break;
             }
         }
-        // if no saved pos, fallback to prevsong
         if (!backOk)
             moveToPrevSong();
     }
 
     public void moveToNextSong() {
+        if (rowsUnfolded.isEmpty())
+            return;
+        if (currPos < 0 || currPos >= rowsUnfolded.size()) {
+            selectFirstSong();
+            return;
+        }
         if (!params.getEnableRating() || params.getMinRating() <= 1)
             moveToNextSongNoRating();
-        else {
+        else
             moveToNextSongRatingEnabled();
+    }
+
+    private void selectFirstSong() {
+        for (int idx = 0; idx < rowsUnfolded.size(); idx++) {
+            if (rowsUnfolded.get(idx) instanceof RowSong) {
+                setCurrPos(idx);
+                break;
+            }
         }
     }
 
     private void moveToNextSongRatingEnabled() {
-        if (rowsUnfolded.size() <= 0)
+        if (rowsUnfolded.isEmpty())
             return;
 
         if (repeatMode == RepeatMode.REPEAT_GROUP) {
             int lastSongPos = getLastSongPosInGroup(currPos);
             int firstSongPos = getFirstSongPosInGroup(currPos);
-            if (lastSongPos == firstSongPos)
+            if (lastSongPos <= firstSongPos)
                 return;
 
             int lastCurrPos = currPos;
             RowSong rowSong;
-            // rowSong must have load the rating because we are in repeat group and the group
-            // should have been loaded
             do {
                 if (currPos == lastSongPos)
                     currPos = firstSongPos;
                 else
                     currPos++;
-                // next song with suitable rating not found => return next song regardless of rating
                 if (currPos == lastCurrPos) {
                     if (currPos == lastSongPos)
                         currPos = firstSongPos;
                     else
                         currPos++;
-                    Log.d("Rows", "move to next in REPEAT_GROUP with suitable " +
-                            "rating not found => return next song regardless of rating");
                     break;
                 }
                 rowSong = (RowSong) rowsUnfolded.get(currPos);
             } while (!rowSong.isRatingEnough());
-        }
-        else {
+        } else {
             int lastCurrPos = currPos;
-
+            int guard = 0;
             RowSong rowSong;
             do {
+                guard++;
+                if (guard > rowsUnfolded.size() + 2) {
+                    currPos = lastCurrPos;
+                    moveToNextSongNoRating();
+                    return;
+                }
                 currPos++;
                 if (currPos >= rowsUnfolded.size())
                     currPos = 0;
-                // skip RowGroup
                 while (currPos < rowsUnfolded.size() &&
-                        rowsUnfolded.get(currPos).getClass() != RowSong.class)
+                        !(rowsUnfolded.get(currPos) instanceof RowSong)) {
                     currPos++;
-                // next song with suitable rating not found
-                if (currPos == lastCurrPos) {
-                    Log.d("Rows", "move to next song with suitable rating not " +
-                            "found => return next song regardless of rating");
+                    if (currPos >= rowsUnfolded.size())
+                        currPos = 0;
+                    if (currPos == lastCurrPos)
+                        break;
+                }
+                if (currPos == lastCurrPos || !(rowsUnfolded.get(currPos) instanceof RowSong)) {
+                    currPos = lastCurrPos;
                     moveToNextSongNoRating();
                     return;
                 }
@@ -429,7 +534,7 @@ public class Rows {
     }
 
     private void moveToNextSongNoRating() {
-        if (rowsUnfolded.size() <= 0)
+        if (rowsUnfolded.isEmpty())
             return;
 
         if (repeatMode == RepeatMode.REPEAT_GROUP) {
@@ -438,28 +543,35 @@ public class Rows {
                 currPos = getFirstSongPosInGroup(currPos);
             else
                 currPos++;
-        }
-        else {
+        } else {
             setGroupSelectedState(currPos, false);
 
-            currPos++;
-            if (currPos >= rowsUnfolded.size())
-                currPos = 0;
-
-            while (currPos < rowsUnfolded.size() &&
-                    rowsUnfolded.get(currPos).getClass() != RowSong.class)
-                currPos++;
-
-            if (currPos == rowsUnfolded.size())
-                currPos = -1;
-
+            int start = currPos;
+            int candidate = currPos + 1;
+            int steps = 0;
+            while (steps < rowsUnfolded.size()) {
+                if (candidate >= rowsUnfolded.size())
+                    candidate = 0;
+                if (rowsUnfolded.get(candidate) instanceof RowSong) {
+                    currPos = candidate;
+                    setGroupSelectedState(currPos, true);
+                    return;
+                }
+                candidate++;
+                steps++;
+            }
+            currPos = start;
             setGroupSelectedState(currPos, true);
         }
     }
 
     public void moveToPrevSong() {
-        if (rowsUnfolded.size() <= 0)
+        if (rowsUnfolded.isEmpty())
             return;
+        if (currPos < 0 || currPos >= rowsUnfolded.size()) {
+            selectFirstSong();
+            return;
+        }
 
         if (repeatMode == RepeatMode.REPEAT_GROUP) {
             int firstSongPos = getFirstSongPosInGroup(currPos);
@@ -467,147 +579,130 @@ public class Rows {
                 currPos = getLastSongPosInGroup(currPos);
             else
                 currPos--;
-        }
-        else {
+        } else {
             setGroupSelectedState(currPos, false);
 
-            currPos--;
-            if (currPos < 0)
-                currPos = rowsUnfolded.size() - 1;
-
-            while (currPos >= 0 && rowsUnfolded.get(currPos).getClass() != RowSong.class) {
-                currPos--;
-                if (currPos < 0)
-                    currPos = rowsUnfolded.size() - 1;
+            int candidate = currPos - 1;
+            int steps = 0;
+            while (steps < rowsUnfolded.size()) {
+                if (candidate < 0)
+                    candidate = rowsUnfolded.size() - 1;
+                if (rowsUnfolded.get(candidate) instanceof RowSong) {
+                    currPos = candidate;
+                    setGroupSelectedState(currPos, true);
+                    return;
+                }
+                candidate--;
+                steps++;
             }
-
             setGroupSelectedState(currPos, true);
         }
     }
 
     public void moveToPrevGroup() {
-        if (rowsUnfolded.size() <= 0)
+        if (rowsUnfolded.isEmpty() || currPos < 0 || currPos >= rowsUnfolded.size())
             return;
 
         setGroupSelectedState(currPos, false);
 
-        currPos = getFirstSongPosInGroup(currPos);
-        currPos--;
-
-        if (currPos < 0)
-            currPos = rowsUnfolded.size() - 1;
-
-        while (currPos >= 0 && rowsUnfolded.get(currPos).getClass() != RowSong.class) {
-            currPos--;
-            if (currPos < 0)
-                currPos = rowsUnfolded.size() - 1;
+        int candidate = getFirstSongPosInGroup(currPos) - 1;
+        int steps = 0;
+        while (steps < rowsUnfolded.size()) {
+            if (candidate < 0)
+                candidate = rowsUnfolded.size() - 1;
+            if (rowsUnfolded.get(candidate) instanceof RowSong) {
+                currPos = getFirstSongPosInGroup(candidate);
+                setGroupSelectedState(currPos, true);
+                return;
+            }
+            candidate--;
+            steps++;
         }
-
-        if (currPos < 0)
-            currPos = rowsUnfolded.size() - 1;
-
-        currPos = getFirstSongPosInGroup(currPos);
-
         setGroupSelectedState(currPos, true);
     }
 
     public void moveToNextGroup() {
-        if (rowsUnfolded.size() <= 0)
+        if (rowsUnfolded.isEmpty() || currPos < 0 || currPos >= rowsUnfolded.size())
             return;
 
         setGroupSelectedState(currPos, false);
 
-        currPos = getLastSongPosInGroup(currPos);
-        currPos++;
-
-        // if last song go to beginning
-        if (currPos == rowsUnfolded.size()) {
-            currPos = 0;
+        int candidate = getLastSongPosInGroup(currPos) + 1;
+        int steps = 0;
+        while (steps < rowsUnfolded.size()) {
+            if (candidate >= rowsUnfolded.size())
+                candidate = 0;
+            if (rowsUnfolded.get(candidate) instanceof RowSong) {
+                currPos = candidate;
+                setGroupSelectedState(currPos, true);
+                return;
+            }
+            candidate++;
+            steps++;
         }
-
-        // skip RowGroups
-        while (currPos < rowsUnfolded.size() &&
-                rowsUnfolded.get(currPos).getClass() != RowSong.class)
-            currPos++;
-
-        if (currPos == rowsUnfolded.size()) {
-            currPos = -1;
-        }
-
         setGroupSelectedState(currPos, true);
     }
 
-    // fold everything
     public void fold() {
-        if (rowsUnfolded.size() <= 0)
+        if (rowsUnfolded.isEmpty())
             return;
 
-        // todo: better to recopy first level from unfolded?
         for (int i = 0; i < rows.size(); i++) {
             Row row = rows.get(i);
-            if (row.getClass() == RowGroup.class)
-                fold((RowGroup) rows.get(i), i);
+            if (row instanceof RowGroup)
+                fold((RowGroup) row, i);
         }
     }
 
-    // unfold everything
+    @SuppressWarnings("unchecked")
     public void unfold() {
-        if (rowsUnfolded.size() <= 0)
+        if (rowsUnfolded.isEmpty())
             return;
 
         rows = (ArrayList<Row>) rowsUnfolded.clone();
-        for(Row row : rows)
-            if (row.getClass() == RowGroup.class)
+        for (Row row : rows)
+            if (row instanceof RowGroup)
                 ((RowGroup) row).setFolded(false);
     }
 
     public void invertFold(int pos) {
-        if (rowsUnfolded.size() <= 0)
+        if (rowsUnfolded.isEmpty() || isSearching())
             return;
 
-        if (pos < 0 || pos >= rows.size()) {
+        if (pos < 0 || pos >= rows.size())
             return;
-        }
-        if(rows.get(pos).getClass() != RowGroup.class) {
-            Log.w("Rows", "invertFold called on class that is not SongGroup!");
+        if (!(rows.get(pos) instanceof RowGroup)) {
+            Log.w("Rows", "invertFold called on non-RowGroup!");
             return;
         }
         RowGroup group = (RowGroup) rows.get(pos);
 
-        if(group.isFolded()) {
+        if (group.isFolded()) {
             unfold(group, pos);
-        }
-        else {
+        } else {
             fold(group, pos);
         }
     }
 
-    // group and pos must correspond in the foldable rows
     private void fold(RowGroup group, int pos) {
         pos++;
-        // remove every following rows that has a higher level
-        while(pos < rows.size() && rows.get(pos).getLevel() > group.getLevel()) {
-            //Log.d("Rows", "Item removed pos: " + pos + " row: " + songItems.get(pos));
+        while (pos < rows.size() && rows.get(pos).getLevel() > group.getLevel()) {
             rows.remove(pos);
         }
         group.setFolded(true);
     }
 
-
-    // @desc unfold only the group(s) that contains pos.
-    //
-    // @return true if at least one group has been unfold
     public boolean unfoldCurrPos() {
-        if (rowsUnfolded.size() <= 0)
+        if (rowsUnfolded.isEmpty() || isSearching())
             return false;
 
         boolean changed = false;
         int pos = getCurrPos();
         if (pos < 0 || pos >= rows.size())
-            return changed;
+            return false;
 
         Row row = rows.get(pos);
-        if (row != null && row.getClass() == RowGroup.class) {
+        if (row instanceof RowGroup) {
             RowGroup group = (RowGroup) row;
             if (group.isFolded()) {
                 unfold(group, pos);
@@ -628,53 +723,42 @@ public class Rows {
              group.getGenuinePos() + i < rowsUnfolded.size() &&
                      (row = rowsUnfolded.get(group.getGenuinePos() + i)).getLevel() > group.getLevel();
              i++) {
-            if (row.getClass() == RowGroup.class) {
+            if (row instanceof RowGroup) {
                 nbSubGroup++;
                 if (nbSubGroup > 1)
                     return false;
             }
         }
-
         return true;
     }
 
-    // @desc unfold a group following settings
-    //
-    // group and pos must correspond in the foldable rows
-    // group must be folded
     private void unfold(RowGroup group, int pos) {
         if (filter == Filter.TREE) {
             unfoldTree(group, pos);
             return;
         }
 
-        // add every missing rows
         Row row;
         final int autoUnfoldThreshold = params.getUnfoldSubGroupThreshold();
         if (params.getUnfoldSubGroup() ||
                 group.getLevel() != 0 ||
                 group.nbRowSong() < autoUnfoldThreshold ||
                 hasOneSubGroup(group, pos)) {
-            // unfold everything
             for (int i = 1;
                  group.getGenuinePos() + i < rowsUnfolded.size() &&
                          (row = rowsUnfolded.get(group.getGenuinePos() + i)).getLevel() > group.getLevel();
                  i++) {
-                // unfold if previously folded
-                if (row.getClass() == RowGroup.class)
+                if (row instanceof RowGroup)
                     ((RowGroup) row).setFolded(false);
 
                 rows.add(pos + i, row);
-                //Log.d("Rows", "Item added pos: " + pos + i + " row: " + songItem);
             }
-        }
-        else {
-            // unfold only first subgroup
+        } else {
             for (int i = 1, j = 1;
                  group.getGenuinePos() + i < rowsUnfolded.size() &&
                          (row = rowsUnfolded.get(group.getGenuinePos() + i)).getLevel() > group.getLevel();
                  i++) {
-                if (row.getClass() == RowGroup.class) {
+                if (row instanceof RowGroup) {
                     ((RowGroup) row).setFolded(true);
                     rows.add(pos + j++, row);
                 }
@@ -687,17 +771,15 @@ public class Rows {
         Row row;
         int nbRowGroupUnfold = 0;
         int nbRowSongUnfold = 0;
-        // unfold only next level
         for (int i = 1, j = 1;
              group.getGenuinePos() + i < rowsUnfolded.size() &&
                      (row = rowsUnfolded.get(group.getGenuinePos() + i)).getLevel() > group.getLevel();
              i++) {
             if (row.getLevel() == group.getLevel() + 1) {
-                if (row.getClass() == RowGroup.class) {
+                if (row instanceof RowGroup) {
                     ((RowGroup) row).setFolded(true);
                     nbRowGroupUnfold++;
-                }
-                else {
+                } else {
                     nbRowSongUnfold++;
                 }
                 rows.add(pos + j++, row);
@@ -705,30 +787,40 @@ public class Rows {
         }
         group.setFolded(false);
 
-        // unfold subgroup if group contains only one subgroup
-        if (nbRowGroupUnfold == 1 && nbRowSongUnfold == 0 ) {
+        if (nbRowGroupUnfold == 1 && nbRowSongUnfold == 0) {
             if (group.getGenuinePos() + 1 < rowsUnfolded.size()) {
-                RowGroup subGroupSingle = (RowGroup) rowsUnfolded.get(group.getGenuinePos() + 1);
-                if (subGroupSingle != null && subGroupSingle.getLevel() == group.getLevel() + 1)
-                    unfoldTree(subGroupSingle,pos + 1);
+                Row nextRow = rowsUnfolded.get(group.getGenuinePos() + 1);
+                if (nextRow instanceof RowGroup) {
+                    RowGroup subGroupSingle = (RowGroup) nextRow;
+                    if (subGroupSingle.getLevel() == group.getLevel() + 1)
+                        unfoldTree(subGroupSingle, pos + 1);
+                }
             }
         }
     }
 
-
     public boolean isLastRow(int pos) {
-        return pos == rows.size() - 1;
+        return pos == activeRows().size() - 1;
     }
 
+    private boolean shouldIncludePath(String path) {
+        if (!params.getRootFoldersFilter()) {
+            return true;
+        }
+        return Path.isPathInRootFolders(path, Path.rootFolders);
+    }
 
+    @SuppressWarnings("unchecked")
     public void init() {
         rowsUnfolded.clear();
         rows.clear();
+        currPos = -1;
+        Path.rootFolders = params.getRootFolders();
 
         long startTime = System.currentTimeMillis();
         Uri musicUri = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI;
         Cursor musicCursor;
-        String[] projection = new String[] {
+        String[] projection = new String[]{
                 MediaStore.Audio.Media.TITLE,
                 MediaStore.Audio.Media._ID,
                 MediaStore.Audio.Media.ARTIST,
@@ -740,25 +832,21 @@ public class Rows {
                 MediaStore.Audio.Media.YEAR,
                 MediaStore.Audio.Media.MIME_TYPE
         };
-        String where = MediaStore.Audio.Media.IS_MUSIC + "=1";
 
-        String sortOrder = null;
-        switch(filter) {
+        // Include recordings / podcasts / audiobooks when user enables Include All Audio (GitLab #142)
+        String where = params.getIncludeAllAudio()
+                ? MediaStore.Audio.Media.DURATION + " > 0"
+                : MediaStore.Audio.Media.IS_MUSIC + "=1";
+
+        String sortOrder;
+        switch (filter) {
             case ARTIST:
-                sortOrder = MediaStore.Audio.Media.ARTIST +
-                        ", " + MediaStore.Audio.Media.ALBUM +
-                        ", " + MediaStore.Audio.Media.TRACK +
-                        ", " + MediaStore.Audio.Media.TITLE;
-                break;
             case TREE:
             case FOLDER:
-                // presort it even if it will be restorted by tree and folder, in order to have a
-                // title sort if there is no ID3 track
                 sortOrder = MediaStore.Audio.Media.ARTIST +
                         ", " + MediaStore.Audio.Media.ALBUM +
                         ", " + MediaStore.Audio.Media.TRACK +
                         ", " + MediaStore.Audio.Media.TITLE;
-                // did not find a way to sort by folder through query
                 break;
             default:
                 return;
@@ -766,146 +854,72 @@ public class Rows {
         try {
             musicCursor = musicResolver.query(musicUri, projection, where, null, sortOrder);
         } catch (Exception e) {
-            final String msg = "No songItems found!";
-            //Toast.makeText(getApplicationContext(), msg, Toast.LENGTH_LONG).show();
-            Log.e("MusicService", msg);
+            Log.e("Rows", "Unable to query audio library: " + e.getMessage());
+            rebuildSearchResults();
             return;
         }
 
-        switch(filter) {
-            case ARTIST:
-                initByArtist(musicCursor);
-                break;
-            case FOLDER:
-                initByPath(musicCursor);
-                break;
-            case TREE:
-                initByTree(musicCursor);
-                break;
-            default:
-                return;
+        try {
+            switch (filter) {
+                case ARTIST:
+                    initByArtist(musicCursor);
+                    break;
+                case FOLDER:
+                    initByPath(musicCursor);
+                    break;
+                case TREE:
+                    initByTree(musicCursor);
+                    break;
+                default:
+                    return;
+            }
+        } finally {
+            if (musicCursor != null) {
+                musicCursor.close();
+            }
         }
 
-        if(musicCursor != null)
-            musicCursor.close();
-
-        // if no songPos saved : search the first song
-        if(currPos == -1) {
-            int idx;
-            for(idx = 0; idx < rowsUnfolded.size(); idx++) {
-                if (rowsUnfolded.get(idx).getClass() == RowSong.class) {
-                    setCurrPos(idx);
-                    break;
-                }
-            }
+        if (currPos == -1) {
+            selectFirstSong();
         }
 
         switch (params.getDefaultFold()) {
             case 0:
-                // fold
                 initRowsFolded();
                 break;
             default:
-                // unfolded
-                // shallow copy
                 rows = (ArrayList<Row>) rowsUnfolded.clone();
+                break;
         }
 
-        // to comment in release mode:
-        /*
-        int idx;
-        for(idx = 0; idx < rowsUnfolded.size(); idx++)
-            Log.d("Rows", "songItem " + idx + " added: " + rowsUnfolded.get(idx).toString());
-        */
-        Log.d("Rows", "======> songItems initialized in " + (System.currentTimeMillis() - startTime) + "ms");
-        Log.d("Rows", "songPos: " + currPos);
+        rebuildSearchResults();
 
-        //preloadDBSongsAsync();
+        Log.d("Rows", "songItems initialized in " + (System.currentTimeMillis() - startTime) + "ms, currPos=" + currPos);
+
         if (params.getEnableRating())
             preloadSongRatingAsync();
     }
 
-    private void preloadDBSongsAsync() {
-        Thread thread = new Thread() {
-            @Override
-            public void run() {
-                preloadDBSongs();
-            }
-        };
-        thread.start();
-    }
-
-    // must not be called from main thread !
-    private void preloadDBSongs() {
-        Date beg = new Date();
-        int nbLoaded = 0;
-        // preload in db every songs
-        for (Row row : rowsUnfolded) {
-            if (row.getClass() == RowSong.class) {
-                RowSong rowSong = (RowSong) row;
-                SongORM songORM = database.getSongDAO().findByPath(rowSong.getPath());
-                nbLoaded++;
-                if (songORM == null) {
-                    Log.d("Rows", "New songORM for path=" + rowSong.getPath());
-                    try {
-                        database.getSongDAO().insert(new SongORM(rowSong.getPath(), rowSong.loadRating(), true));
-                    } catch (Exception e) {
-                        Log.w("Rows", "Unable to add songORM for path=" + rowSong.getPath()
-                                + " e=" + e);
-                    }
-                }
-                else {
-                    long lastModified = (new File(songORM.path)).lastModified();
-                    if (lastModified > songORM.lastModifiedMs) {
-                        Log.d("Rows", "Found songORM for path=" + songORM.path +
-                                ", update it");
-                        songORM.rating = rowSong.loadRating();
-                        songORM.lastModifiedMs = lastModified;
-                        try {
-                            database.getSongDAO().update(songORM);
-                        } catch (Exception e) {
-                            Log.w("Rows", "Unable to update songORM for path=" + rowSong.getPath()
-                                    + " e=" + e);
-                        }
-                    }
-//                    else {
-//                        Log.d("Rows", "Found songORM for path="   songORM.path);
-//                    }
-                }
-            }
-        }
-        Date end = new Date();
-        Log.d("Rows", "preloadDBSongs: " + nbLoaded + " songORM loaded in " +
-                (end.getTime() - beg.getTime()) + "ms");
-    }
-
     private void preloadSongRatingAsync() {
-        Thread thread = new Thread() {
-            @Override
-            public void run() {
-                preloadSongsRatings();
-            }
-        };
-        thread.start();
+        new Thread(this::preloadSongsRatings, "SicMuPreloadRatings").start();
     }
 
-    // must not be called from main thread !
     private void preloadSongsRatings() {
         Log.d("Rows", "preloadSongsRatings start");
         Date beg = new Date();
         int nbLoaded = 0;
-        // preload from the currpos so that next songs are loaded earlier
-        int startPos = currPos < 0 ? 0 : currPos;
-        for (int i = startPos; i < rowsUnfolded.size(); i++) {
-            Row row = rowsUnfolded.get(i);
-            if (row.getClass() == RowSong.class) {
+        ArrayList<Row> snapshot = new ArrayList<>(rowsUnfolded);
+        int startPos = currPos < 0 ? 0 : Math.min(currPos, snapshot.size());
+        for (int i = startPos; i < snapshot.size(); i++) {
+            Row row = snapshot.get(i);
+            if (row instanceof RowSong) {
                 ((RowSong) row).loadRating();
                 nbLoaded++;
             }
         }
-        for (int i = 0; i < startPos && i < rowsUnfolded.size(); i++) {
-            Row row = rowsUnfolded.get(i);
-            if (row.getClass() == RowSong.class) {
+        for (int i = 0; i < startPos && i < snapshot.size(); i++) {
+            Row row = snapshot.get(i);
+            if (row instanceof RowSong) {
                 ((RowSong) row).loadRating();
                 nbLoaded++;
             }
@@ -916,8 +930,8 @@ public class Rows {
     }
 
     private void initRowsFolded() {
-        for(Row row : rowsUnfolded) {
-            if(row.getClass() == RowGroup.class && row.getLevel() == 0) {
+        for (Row row : rowsUnfolded) {
+            if (row instanceof RowGroup && row.getLevel() == 0) {
                 rows.add(row);
                 ((RowGroup) row).setFolded(true);
             }
@@ -941,6 +955,10 @@ public class Rows {
             RowGroup prevArtistGroup = null;
             RowGroup prevAlbumGroup = null;
             do {
+                String path = getDefaultStrIfNull(musicCursor.getString(pathCol));
+                if (!shouldIncludePath(path)) {
+                    continue;
+                }
                 long id = musicCursor.getLong(idCol);
                 String title = getDefaultStrIfNull(musicCursor.getString(titleCol));
                 String artist = getDefaultStrIfNull(musicCursor.getString(artistCol));
@@ -950,7 +968,6 @@ public class Rows {
                 long albumId = musicCursor.getLong(albumIdCol);
                 int year = musicCursor.getInt(yearCol);
                 String mime = musicCursor.getString(mimeCol);
-                String path = getDefaultStrIfNull(musicCursor.getString(pathCol));
 
                 if (prevArtistGroup == null || artist.compareToIgnoreCase(prevArtistGroup.getName()) != 0) {
                     RowGroup artistGroup = new RowGroup(rowsUnfolded.size(), 0, artist,
@@ -972,7 +989,7 @@ public class Rows {
                         durationMs, track, path, albumId, year, mime, params);
                 rowSong.setParent(prevAlbumGroup);
 
-                if(id == savedID)
+                if (id == savedID)
                     currPos = rowsUnfolded.size();
 
                 rowsUnfolded.add(rowSong);
@@ -980,12 +997,10 @@ public class Rows {
                 prevArtistGroup.incTotalDuration(rowSong.getDurationMs());
                 prevAlbumGroup.incNbRowSong();
                 prevAlbumGroup.incTotalDuration(rowSong.getDurationMs());
-            }
-            while (musicCursor.moveToNext());
+            } while (musicCursor.moveToNext());
             setGroupSelectedState(currPos, true);
         }
     }
-
 
     private void initByPath(Cursor musicCursor) {
         RowGroup.rowType = Filter.FOLDER;
@@ -1002,13 +1017,16 @@ public class Rows {
             int mimeCol = musicCursor.getColumnIndex(MediaStore.Audio.Media.MIME_TYPE);
 
             do {
+                String path = getDefaultStrIfNull(musicCursor.getString(pathCol));
+                if (!shouldIncludePath(path)) {
+                    continue;
+                }
                 long id = musicCursor.getLong(idCol);
                 String title = getDefaultStrIfNull(musicCursor.getString(titleCol));
                 String artist = getDefaultStrIfNull(musicCursor.getString(artistCol));
                 String album = getDefaultStrIfNull(musicCursor.getString(albumCol));
                 long durationMs = musicCursor.getLong(durationCol);
                 int track = musicCursor.getInt(trackCol);
-                String path = getDefaultStrIfNull(musicCursor.getString(pathCol));
                 long albumId = musicCursor.getLong(albumIdCol);
                 int year = musicCursor.getInt(yearCol);
                 String mime = musicCursor.getString(mimeCol);
@@ -1016,14 +1034,11 @@ public class Rows {
                 RowSong rowSong = new RowSong(database.getSongDAO(), -1, 2, id, title, artist, album,
                         durationMs, track, path, albumId, year, mime, params);
                 rowsUnfolded.add(rowSong);
-                //Log.d("Rows", "song added: " + rowSong.toString());
-            }
-            while (musicCursor.moveToNext());
+            } while (musicCursor.moveToNext());
         }
 
         Collections.sort(rowsUnfolded, new PathRowComparator(params.getShowFilename()));
 
-        // add group
         RowGroup prevFolderGroup = null;
         RowGroup prevArtistGroup = null;
 
@@ -1079,83 +1094,63 @@ public class Rows {
             int mimeCol = musicCursor.getColumnIndex(MediaStore.Audio.Media.MIME_TYPE);
 
             do {
+                String path = getDefaultStrIfNull(musicCursor.getString(pathCol));
+                if (!shouldIncludePath(path)) {
+                    continue;
+                }
                 long id = musicCursor.getLong(idCol);
                 String title = getDefaultStrIfNull(musicCursor.getString(titleCol));
                 String artist = getDefaultStrIfNull(musicCursor.getString(artistCol));
                 String album = getDefaultStrIfNull(musicCursor.getString(albumCol));
                 long durationMs = musicCursor.getLong(durationCol);
-                String path = getDefaultStrIfNull(musicCursor.getString(pathCol));
                 int track = getTrackNumber(musicCursor.getString(trackCol), path);
                 long albumId = musicCursor.getLong(albumIdCol);
                 int year = musicCursor.getInt(yearCol);
                 String mime = musicCursor.getString(mimeCol);
 
-                final int pos = -1, level = 2;
-                RowSong rowSong = new RowSong(database.getSongDAO(), pos, level, id, title, artist, album, durationMs,
+                RowSong rowSong = new RowSong(database.getSongDAO(), -1, 2, id, title, artist, album, durationMs,
                         track, path, albumId, year, mime, params);
                 rowsUnfolded.add(rowSong);
-                //Log.d("Rows", "song added: " + rowSong.toString());
-            }
-            while (musicCursor.moveToNext());
+            } while (musicCursor.moveToNext());
         }
 
-//        long beforeMs = (new Date()).getTime();
         TreeRowComparator treeRowComparator = new TreeRowComparator(params.getShowFilename());
         Collections.sort(rowsUnfolded, treeRowComparator);
-//        Log.w("Rows==========", "Sort time: " + ((new Date()).getTime() - beforeMs) + " ms");
-//        // 127 ms tree no show filename
-//        // 283 ms tree show filename
 
-        // add groups
         ArrayList<RowGroup> prevGroups = new ArrayList<>();
         for (int idx = 0; idx < rowsUnfolded.size(); idx++) {
             RowSong rowSong = (RowSong) rowsUnfolded.get(idx);
-            // get folder list of current row
             ArrayList<String> folders = Path.tokenizeFolder(rowSong.getFolder());
 
-            //// get the nearest common group parent
-            // search from the bottom the last previous group that is the same with the current group
-            // /toto/tata/youp, /to/tata/gruick -> firstDiff = 0
-            // /toto/tata/youp, /toto/titi/gruick -> firstDiff = 1
-            // /toto/tata/youp, /toto/tata/gruick -> firstDiff = 2
             int commonLevel = 0;
             while (commonLevel < prevGroups.size() &&
                     commonLevel < folders.size() &&
                     prevGroups.get(commonLevel).getName().equalsIgnoreCase(folders.get(commonLevel)))
                 commonLevel++;
-            // get corresponding RowGroup
-            RowGroup commonGroup;
-            if (commonLevel == 0)
-                // everything is different: no parent
-                commonGroup = null;
-            else
-                commonGroup = prevGroups.get(commonLevel - 1);
 
-            //// add every groups that are missing
+            RowGroup commonGroup = commonLevel == 0 ? null : prevGroups.get(commonLevel - 1);
+
             RowGroup parentGroup = commonGroup;
             for (int level = commonLevel; level < folders.size(); level++) {
-                // get the absolute path path of the current missing group
                 int nbFolderBelow = folders.size() - level;
-                String path = rowSong.getPath();
+                String groupPath = rowSong.getPath();
                 while (nbFolderBelow-- > 0) {
-                    path = (new File(path)).getParent();
-                    if (path == null)
-                        path = "";
+                    groupPath = new File(groupPath).getParent();
+                    if (groupPath == null)
+                        groupPath = "";
                 }
 
                 RowGroup aGroup = new RowGroup(idx, level, folders.get(level),
-                        path, Typeface.BOLD, false, params);
+                        groupPath, Typeface.BOLD, false, params);
                 aGroup.setParent(parentGroup);
                 parentGroup = aGroup;
                 rowsUnfolded.add(idx, aGroup);
                 idx++;
             }
 
-            //// recompute group list for next row
             prevGroups.clear();
             RowGroup groupIdx = parentGroup;
             while (groupIdx != null) {
-                // update group
                 groupIdx.incNbRowSong();
                 groupIdx.incTotalDuration(rowSong.getDurationMs());
 
@@ -1163,7 +1158,6 @@ public class Rows {
                 groupIdx = (RowGroup) groupIdx.getParent();
             }
 
-            //// update RowSong
             rowSong.setLevel(folders.size());
             rowSong.setGenuinePos(idx);
             rowSong.setParent(parentGroup);
@@ -1174,37 +1168,15 @@ public class Rows {
         setGroupSelectedState(currPos, true);
     }
 
-
     private String getDefaultStrIfNull(String str) { return str != null ? str : defaultStr; }
 
-    private boolean isDigit(char c) {
-        return c >= '0' && c <= '9';
-    }
     private int getTrackNumber(String strTrack, String path) {
-        int track = 0;
+        if (strTrack == null) return 0;
         try {
-            track = Integer.parseInt(strTrack);
+            return Integer.parseInt(strTrack);
+        } catch (NumberFormatException e) {
+            return 0;
         }
-        catch (NumberFormatException e) {}
-
-        // get track number from path
-//        if (track == 0 && path != null) {
-//            String filename = Path.getFilename(path);
-//            String filenameBegin = "";
-//            if (filename.length() > 0 && isDigit(filename.charAt(0))) {
-//                filenameBegin += filename.charAt(0);
-//                if (filename.length() > 1 && isDigit(filename.charAt(1)))
-//                    filenameBegin += filename.charAt(1);
-//            }
-//            if (!filenameBegin.isEmpty()) {
-//                try {
-//                    track = Integer.parseInt(filenameBegin);
-//                } catch (Exception e) {
-//                }
-//            }
-//        }
-
-        return track;
     }
 
     private void restore() {
@@ -1221,15 +1193,11 @@ public class Rows {
         params.setRepeatMode(repeatMode);
     }
 
-    
-    public Filter getFilter() {
-        return filter;
-    }
+    public Filter getFilter() { return filter; }
 
     public void setFilter(Filter filter) {
         if (this.filter != filter) {
             this.filter = filter;
-            // todo: handle the current playing song finish during reinitSongs()...
             reinit();
             params.setFilter(filter);
         }
@@ -1240,9 +1208,7 @@ public class Rows {
         init();
     }
 
-    public RepeatMode getRepeatMode() {
-        return repeatMode;
-    }
+    public RepeatMode getRepeatMode() { return repeatMode; }
 
     public void setRepeatMode(RepeatMode repeatMode) {
         this.repeatMode = repeatMode;
@@ -1251,111 +1217,95 @@ public class Rows {
 
     public boolean setRootFolders(String rootFolders) {
         boolean reinited = false;
-
-        if (!Path.rootFolders.equals(rootFolders)) {
-            Path.rootFolders = rootFolders;
-            if (filter == Filter.FOLDER || filter == Filter.TREE) {
-                // reinit everything is a bit heavy: nevermind, rootFolders will not be changed often
+        String safe = rootFolders != null ? rootFolders : "";
+        if (!Path.rootFolders.equals(safe)) {
+            Path.rootFolders = safe;
+            if (filter == Filter.FOLDER || filter == Filter.TREE || params.getRootFoldersFilter()) {
                 updateSavedId();
                 init();
                 reinited = true;
             }
         }
-
-        return  reinited;
+        return reinited;
     }
 
     private void updateSavedId() {
         RowSong rowSong = getCurrSong();
-        if(rowSong != null)
+        if (rowSong != null)
             savedID = rowSong.getID();
     }
 
     public interface RatingCallbackInterface {
-        // @param someRatingChanged set to true if loadRatings brings new RowSong's rating
-        // i.e. set to false if RowSong's rating did not change
-        void ratingCallback(boolean someRatingChanged) ;
+        void ratingCallback(boolean someRatingChanged);
     }
 
-    // fetch song's rating that are currently visible to the user
     public synchronized void loadRatingsAsync(RatingCallbackInterface ratingCallbackInterface) {
-        Thread thread = new Thread() {
-            @Override
-            public void run() {
-                Log.d("Rows", "loadRatings");
-                boolean someRatingChanged = false;
-                for (int i = 0; i < rows.size(); i++) {
-                    Row row = rows.get(i);
-                    if (row.getClass() == RowSong.class) {
-                        RowSong rowSong = (RowSong) row;
-                        if (rowSong.getRating() == RowSong.RATING_NOT_INITIALIZED &&
-                                rowSong.loadRating() > 0)
-                            someRatingChanged = true;
-                    }
+        final ArrayList<Row> snapshot = new ArrayList<>(activeRows());
+        new Thread(() -> {
+            boolean someRatingChanged = false;
+            for (Row row : snapshot) {
+                if (row instanceof RowSong) {
+                    RowSong rowSong = (RowSong) row;
+                    if (rowSong.getRating() == RowSong.RATING_NOT_INITIALIZED &&
+                            rowSong.loadRating() > 0)
+                        someRatingChanged = true;
                 }
-                ratingCallbackInterface.ratingCallback(someRatingChanged);
             }
-        };
-        thread.start();
+            ratingCallbackInterface.ratingCallback(someRatingChanged);
+        }, "SicMuVisibleRatings").start();
     }
 
     public interface RateGroupCallbackInterface {
-        void ratingCallback(int nbSongsChanged, String errorMsg) ;
+        void ratingCallback(int nbSongsChanged, String errorMsg);
     }
 
-    // rate songs from pos (if pos is folder rate every folder's songs)
-    // return true if ratingsMustBeSynchronized (usually set when trying to rate the current played song)
     public void rateSongs(int pos, int rating, boolean overwriteRating,
                           RateGroupCallbackInterface callback) {
-        Log.d("Rows", "rateGroup " + pos + " to " + rating +
-                " overwrite=" + overwriteRating);
+        Log.d("Rows", "rateGroup " + pos + " to " + rating + " overwrite=" + overwriteRating);
 
         if (ratingsSynchronizing.getAndSet(true)) {
-            callback.ratingCallback(0,
-                    context.getString(R.string.action_set_rating_song_failed));
-        }
-        else {
-            Thread thread = new Thread() {
-                @Override
-                public void run() {
-                    int nbChanged = 0;
-                    Row row = rows.get(pos);
-                    if (row.getClass() == RowSong.class) {
-                        if (rateSong((RowSong) row, rating, overwriteRating))
+            Context locCtx = AppLocaleHelper.wrapContext(context);
+            callback.ratingCallback(0, locCtx.getString(R.string.action_set_rating_song_failed));
+        } else {
+            final Row targetRow = get(pos);
+            new Thread(() -> {
+                int nbChanged = 0;
+                try {
+                    if (targetRow instanceof RowSong) {
+                        if (rateSong((RowSong) targetRow, rating, overwriteRating))
                             nbChanged++;
-                    } else {
-                        RowGroup groupToRate = (RowGroup) row;
+                    } else if (targetRow instanceof RowGroup) {
+                        RowGroup groupToRate = (RowGroup) targetRow;
                         int i = 1;
-                        while (groupToRate.getGenuinePos() + i < rowsUnfolded.size() &&
-                                (row = rowsUnfolded.get(groupToRate.getGenuinePos() + i)).getLevel() >
-                                        groupToRate.getLevel()) {
-                            if (row.getClass() == RowSong.class) {
-                                if (rateSong((RowSong) row, rating, overwriteRating))
+                        while (groupToRate.getGenuinePos() + i < rowsUnfolded.size()) {
+                            Row child = rowsUnfolded.get(groupToRate.getGenuinePos() + i);
+                            if (child.getLevel() <= groupToRate.getLevel()) {
+                                break;
+                            }
+                            if (child instanceof RowSong) {
+                                if (rateSong((RowSong) child, rating, overwriteRating))
                                     nbChanged++;
                             }
                             i++;
                         }
                     }
-                    callback.ratingCallback(nbChanged, "");
+                } finally {
                     ratingsSynchronizing.set(false);
                 }
-            };
-            thread.start();
+                callback.ratingCallback(nbChanged, "");
+            }, "SicMuRateSongs").start();
         }
     }
 
-    // not must be called from main thread
     private boolean rateSong(RowSong rowSong, int rating, boolean overwriteRating) {
         boolean changed = false;
-        if (rowSong.getRating() == rating)
-            Log.d("Rows", "song " + rowSong.getTitle() + " rating already set to " + rating + " -> skipping");
-        else if (overwriteRating || rowSong.getRating() <= 0) {
-            Log.d("Rows", "set song " + rowSong.getTitle() + " rating to " + rating);
+        if (rowSong.getRating() == rating) {
+            Log.d("Rows", "song " + rowSong.getTitle() + " rating already set to " + rating);
+        } else if (overwriteRating || rowSong.getRating() <= 0) {
             RowSong currSong = getCurrSong();
             if (currSong == null || (rowSong.getGenuinePos() != currSong.getGenuinePos())) {
                 rowSong.setRating(rating, context);
-            }
-            else {
+            } else {
                 rowSong.scheduleSetRating(rating, false);
                 ratingsMustBeSynchronized.set(true);
             }
@@ -1382,28 +1332,11 @@ public class Rows {
         }
     }
 
-    private void deleteSongFromList(@NonNull RowSong song) {
-        for (int i = 0; i < rowsUnfolded.size(); i++) {
-            Row row = rowsUnfolded.get(i);
-            if (row == song) {
-                rowsUnfolded.remove(i);
-                break;
-            }
-        }
-        for (int i = 0; i < rows.size(); i++) {
-            Row row = rows.get(i);
-            if (row == song) {
-                rows.remove(i);
-                break;
-            }
-        }
-    }
-
     public boolean deleteSongFile(@NonNull RowSong song) {
         boolean succeed = song.deleteFile(context);
-        if (succeed && song != getCurrSong())
-            deleteSongFromList(song);
-
+        if (succeed && song != getCurrSong()) {
+            reinit();
+        }
         return succeed;
     }
 
@@ -1424,13 +1357,14 @@ public class Rows {
 
         HashMap<String, RowSongEntry> rowSongEntriesMap = new HashMap<>();
         for (RowSongEntry entry : rowSongEntries) {
-            if(entry.getRating() > 0)
+            if (entry.getRating() > 0)
                 rowSongEntriesMap.put(entry.getId(), entry);
         }
 
         int numApplied = 0;
         for (Row row : rowsUnfolded) {
-            if (row instanceof RowSong rowSong) {
+            if (row instanceof RowSong) {
+                RowSong rowSong = (RowSong) row;
                 RowSongEntry entry = rowSongEntriesMap.get(rowSong.getBackupId());
                 if (entry != null && rowSong.getRating() <= 0) {
                     rowSong.setRating(entry.getRating(), context);

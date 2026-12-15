@@ -2,6 +2,7 @@
 <!--
   SicMu Player - Lightweight music player for Android
   Copyright (C) 2015  Mathieu Souchaud
+  Copyright (C) 2026  Haoke Community Optimization
 
   This program is free software: you can redistribute it and/or modify
   it under the terms of the GNU General Public License as published by
@@ -19,11 +20,13 @@
 
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <Preference
-        android:key="DONATE"
-        android:title="@string/donate_title"
-        android:icon="@drawable/coins"
-        android:summary="@string/donate_summary"/>
+    <ListPreference
+        android:key="THEME"
+        android:title="@string/settings_theme_title"
+        android:icon="@drawable/ic_palette"
+        android:entryValues="@array/settings_theme_values"
+        android:entries="@array/settings_theme_entries"
+        android:defaultValue="3" />
 
     <PreferenceScreen
         android:key="button_help"
@@ -34,116 +37,140 @@
 
         <Preference
             android:title="@string/help_start_song"
-            android:summary="@string/help_start_song_summary"/>
+            android:summary="@string/help_start_song_summary" />
 
         <Preference
             android:title="@string/help_start_group"
-            android:summary="@string/help_start_group_summary"/>
+            android:summary="@string/help_start_group_summary" />
 
         <Preference
             android:title="@string/help_next_group"
             android:summary="@string/help_next_group_summary"
-            android:icon="@drawable/ic_action_next"/>
+            android:icon="@drawable/ic_action_next" />
 
         <Preference
             android:title="@string/help_unfold_group"
-            android:summary="@string/help_unfold_group_summary"/>
+            android:summary="@string/help_unfold_group_summary" />
 
         <Preference
             android:title="@string/help_scroll"
             android:summary="@string/help_scroll_summary"
-            android:icon="@drawable/ic_action_goto_play"/>
+            android:icon="@drawable/ic_action_goto_play" />
 
         <Preference
             android:title="@string/help_details_menu"
             android:summary="@string/help_details_menu_summary"
-            android:icon="@mipmap/ic_launcher"/>
+            android:icon="@mipmap/ic_launcher" />
 
         <Preference
             android:title="@string/help_seek_menu"
             android:summary="@string/help_seek_menu_summary"
-            android:icon="@drawable/ic_action_open_pos"/>
+            android:icon="@drawable/ic_action_open_pos" />
 
         <Preference
             android:title="@string/help_context_menu"
-            android:summary="@string/help_context_menu_summary"/>
+            android:summary="@string/help_context_menu_summary" />
 
         <Preference
             android:title="@string/help_root_folders"
-            android:summary="@string/help_root_folders_summary"/>
+            android:summary="@string/help_root_folders_summary" />
 
         <Preference
             android:title="@string/help_mediabutton"
-            android:summary="@string/help_mediabutton_summary"/>
+            android:summary="@string/help_mediabutton_summary" />
 
         <Preference
             android:title="@string/help_mediabutton_autostart"
-            android:summary="@string/help_mediabutton_autostart_summary"/>
+            android:summary="@string/help_mediabutton_autostart_summary" />
 
         <Preference
             android:title="@string/help_background"
-            android:summary="@string/help_background_summary"/>
+            android:summary="@string/help_background_summary" />
 
         <Preference
             android:title="@string/help_quit"
-            android:summary="@string/help_quit_summary"/>
+            android:summary="@string/help_quit_summary" />
 
         <Preference
             android:title="@string/help_stop"
-            android:summary="@string/help_stop_summary"/>
+            android:summary="@string/help_stop_summary" />
 
         <Preference
             android:title="@string/donate_title"
             android:icon="@drawable/coins"
-            android:summary="@string/help_donate"/>
-
-
+            android:summary="@string/help_donate" />
     </PreferenceScreen>
 
-    <ListPreference
-        android:key="THEME"
-        android:title="@string/settings_theme_title"
-        android:icon="@drawable/ic_palette"
-        android:entryValues="@array/settings_theme_values"
-        android:entries="@array/settings_theme_entries"
-        android:defaultValue="0"
-        />
+    <PreferenceCategory android:title="@string/settings_song_view">
 
-    <CheckBoxPreference
-        android:key="ENABLE_RATING"
-        android:title="@string/settings_rating"
-        android:summary="@string/settings_rating_summary"
-        android:icon="@drawable/ic_star_3_highlight"
-        android:defaultValue="true"/>
-
-    <Preference
-        android:key="SAVE_BACKUP"
-        android:title="@string/save_backup_title"
-        android:summary="@string/save_backup_summary"
-        android:icon="@drawable/ic_upload"/>
-
-    <Preference
-        android:key="LOAD_BACKUP"
-        android:title="@string/load_backup_title"
-        android:summary="@string/load_backup_summary"
-        android:icon="@drawable/ic_download"/>
-
-    <PreferenceCategory android:title="@string/settings_sleep_timer">
         <EditTextPreference
-            android:key="SLEEP_DELAY_M"
-            android:title="@string/settings_sleep_timer_delay"
+            android:key="ROOT_FOLDERS"
+            android:title="@string/settings_root_folder" />
+
+        <CheckBoxPreference
+            android:key="ROOT_FOLDERS_FILTER"
+            android:title="@string/settings_root_folder_filter"
+            android:summary="@string/settings_root_folder_filter_summary"
+            android:defaultValue="false" />
+
+        <CheckBoxPreference
+            android:key="INCLUDE_ALL_AUDIO"
+            android:title="@string/settings_include_all_audio"
+            android:summary="@string/settings_include_all_audio_summary"
+            android:defaultValue="false" />
+
+        <CheckBoxPreference
+            android:key="SHOW_FILENAME"
+            android:title="@string/settings_show_filename"
+            android:summary="@string/settings_show_filename_summary"
+            android:defaultValue="false" />
+
+        <CheckBoxPreference
+            android:key="SHOW_REMAINING_TIME"
+            android:title="@string/settings_show_remaining_time"
+            android:summary="@string/settings_show_remaining_time_summary"
+            android:defaultValue="false" />
+
+        <CheckBoxPreference
+            android:key="SHOW_GROUP_TOTAL_TIME"
+            android:title="@string/settings_show_group_total_time"
+            android:summary="@string/settings_show_group_total_time_summary"
+            android:defaultValue="false" />
+
+        <ListPreference
+            android:key="DEFAULT_FOLD"
+            android:title="@string/settings_fold_title"
+            android:entryValues="@array/settings_fold_values"
+            android:entries="@array/settings_fold_entries"
+            android:defaultValue="0" />
+
+        <CheckBoxPreference
+            android:key="UNFOLD_SUBGROUP"
+            android:title="@string/settings_unfold_subgroup"
+            android:summary="@string/settings_unfold_subgroup_summary"
+            android:defaultValue="false" />
+
+        <EditTextPreference
+            android:key="UNFOLD_SUBGROUP_THRESHOLD"
+            android:title="@string/settings_unfold_subgroup_threshold"
             android:inputType="number"
-            android:summary="60"
-            android:defaultValue="60"
-            />
-        <Preference
-            android:key="START_SLEEP_TIMER"
-            android:title="@string/settings_sleep_timer_start"
-            android:icon="@drawable/ic_menu_timer"
-            />
+            android:defaultValue="@string/settings_unfold_subgroup_threshold_default" />
+
+        <CheckBoxPreference
+            android:key="FOLLOW_SONG"
+            android:title="@string/settings_autoscroll"
+            android:summary="@string/settings_autoscroll_summary"
+            android:defaultValue="true" />
+
     </PreferenceCategory>
 
     <PreferenceCategory android:title="@string/settings_song_view_font">
+
+        <CheckBoxPreference
+            android:key="WRAP_TITLES"
+            android:title="@string/settings_wrap_titles"
+            android:summary="@string/settings_wrap_titles_summary"
+            android:defaultValue="true" />
 
         <EditTextPreference
             android:key="TEXT_SIZE_NORMAL"
@@ -151,8 +178,7 @@
             android:inputType="number"
             android:icon="@drawable/ic_menu_text_regular"
             android:summary=""
-            android:defaultValue="@string/settings_text_size_regular_default"
-            />
+            android:defaultValue="@string/settings_text_size_regular_default" />
 
         <EditTextPreference
             android:key="TEXT_SIZE_BIG"
@@ -160,16 +186,30 @@
             android:inputType="number"
             android:summary=""
             android:icon="@drawable/ic_menu_text_big"
-            android:defaultValue="@string/settings_text_size_big_default"
-            />
+            android:defaultValue="@string/settings_text_size_big_default" />
 
         <EditTextPreference
             android:key="TEXT_SIZE_RATIO"
             android:title="@string/settings_text_size_ratio"
             android:digits="0123456789."
             android:summary=""
-            android:defaultValue="@string/settings_text_size_ratio_default"
-            />
+            android:defaultValue="@string/settings_text_size_ratio_default" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory android:title="@string/settings_sleep_timer">
+
+        <EditTextPreference
+            android:key="SLEEP_DELAY_M"
+            android:title="@string/settings_sleep_timer_delay"
+            android:inputType="number"
+            android:summary="60"
+            android:defaultValue="60" />
+
+        <Preference
+            android:key="START_SLEEP_TIMER"
+            android:title="@string/settings_sleep_timer_start"
+            android:icon="@drawable/ic_menu_timer" />
 
     </PreferenceCategory>
 
@@ -180,125 +220,96 @@
             android:title="@string/settings_accelerometer"
             android:summary="@string/settings_accelerometer_summary"
             android:icon="@drawable/ic_menu_vibration"
-            android:defaultValue="false"/>
+            android:defaultValue="false" />
 
-        <!-- todo: improve this with a number picker or slider or shake force counter... -->
         <EditTextPreference
             android:key="SHAKE_THRESHOLD"
             android:title="@string/settings_accelerometer_threshold"
             android:summary="@string/settings_default_shake_threshold"
             android:inputType="number"
-            android:defaultValue="@string/settings_default_shake_threshold"/>
+            android:defaultValue="@string/settings_default_shake_threshold" />
 
     </PreferenceCategory>
 
-
-    <PreferenceCategory android:title="@string/settings_song_view">
-
-        <CheckBoxPreference
-            android:key="SHOW_FILENAME"
-            android:title="@string/settings_show_filename"
-            android:summary="@string/settings_show_filename_summary"
-            android:defaultValue="false"/>
+    <PreferenceCategory android:title="@string/settings_misc">
 
         <CheckBoxPreference
-            android:key="SHOW_REMAINING_TIME"
-            android:title="@string/settings_show_remaining_time"
-            android:summary="@string/settings_show_remaining_time_summary"
-            android:defaultValue="false"/>
-
-        <CheckBoxPreference
-            android:key="SHOW_GROUP_TOTAL_TIME"
-            android:title="@string/settings_show_group_total_time"
-            android:summary="@string/settings_show_group_total_time_summary"
-            android:defaultValue="false"/>
-
-        <ListPreference
-            android:key="DEFAULT_FOLD"
-            android:title="@string/settings_fold_title"
-            android:entryValues="@array/settings_fold_values"
-            android:entries="@array/settings_fold_entries"
-            android:defaultValue="0"
-            />
-
-        <CheckBoxPreference
-            android:key="UNFOLD_SUBGROUP"
-            android:title="@string/settings_unfold_subgroup"
-            android:summary="@string/settings_unfold_subgroup_summary"
-            android:defaultValue="false"
-            />
-
-        <EditTextPreference
-            android:key="UNFOLD_SUBGROUP_THRESHOLD"
-            android:title="@string/settings_unfold_subgroup_threshold"
-            android:inputType="number"
-            android:defaultValue="@string/settings_unfold_subgroup_threshold_default"
-            />
-
-        <CheckBoxPreference
-            android:key="FOLLOW_SONG"
-            android:title="@string/settings_autoscroll"
-            android:summary="@string/settings_autoscroll_summary"
-            android:defaultValue="true"
-            />
-
-        <EditTextPreference
-            android:key="ROOT_FOLDERS"
-            android:title="@string/settings_root_folder"
-            />
+            android:key="ENABLE_RATING"
+            android:title="@string/settings_rating"
+            android:summary="@string/settings_rating_summary"
+            android:icon="@drawable/ic_star_3_highlight"
+            android:defaultValue="true" />
 
         <ListPreference
             android:key="UNINITIALIZED_DEFAULT_RATING"
             android:title="@string/uninitialized_default_rating"
             android:entryValues="@array/uninitialized_default_rating_values"
             android:entries="@array/uninitialized_default_rating_entries"
-            android:defaultValue="3"
-            />
+            android:defaultValue="3" />
 
-    </PreferenceCategory>
+        <Preference
+            android:key="SAVE_BACKUP"
+            android:title="@string/save_backup_title"
+            android:summary="@string/save_backup_summary"
+            android:icon="@drawable/ic_upload" />
 
+        <Preference
+            android:key="LOAD_BACKUP"
+            android:title="@string/load_backup_title"
+            android:summary="@string/load_backup_summary"
+            android:icon="@drawable/ic_download" />
 
-    <PreferenceCategory android:title="@string/settings_misc">
-        <CheckBoxPreference
-            android:key="HIDE_NAVIGATION_BAR"
-            android:title="@string/settings_hide_navigation_bar"
-            android:summary="@string/settings_hide_navigation_bar_summary"
-            android:defaultValue="false"/>
+        <Preference
+            android:key="RATINGS_NOT_WRITTEN_KEY"
+            android:title="@string/settings_ratings_not_written_title"
+            android:summary="@string/settings_ratings_not_written" />
 
         <CheckBoxPreference
             android:key="SAVE_SONG_POS"
             android:title="@string/settings_songpos_title"
             android:summary="@string/settings_songpos"
-            android:defaultValue="false"/>
+            android:defaultValue="false" />
+
+        <CheckBoxPreference
+            android:key="HIDE_NAVIGATION_BAR"
+            android:title="@string/settings_hide_navigation_bar"
+            android:summary="@string/settings_hide_navigation_bar_summary"
+            android:defaultValue="false" />
 
         <CheckBoxPreference
             android:key="VIBRATE"
             android:title="@string/settings_vibrate_title"
             android:summary="@string/settings_vibrate"
             android:icon="@drawable/ic_menu_vibration"
-            android:defaultValue="true"/>
+            android:defaultValue="true" />
 
         <CheckBoxPreference
             android:key="SCROBBLE"
             android:title="@string/settings_scrobble_title"
             android:summary="@string/settings_scrobble"
-            android:defaultValue="false"/>
-
-        <Preference
-            android:key="RESCAN"
-            android:title="@string/settings_rescan_title"
-            android:summary="@string/settings_rescan"/>
-
-        <Preference
-            android:key="RATINGS_NOT_WRITTEN_KEY"
-            android:title="@string/settings_ratings_not_written_title"
-            android:summary="@string/settings_ratings_not_written"/>
+            android:defaultValue="false" />
 
         <CheckBoxPreference
             android:key="MEDIA_BUTTON_START_APP"
             android:title="@string/settings_media_button_start_app_title"
             android:summary="@string/settings_media_button_start_app"
-            android:defaultValue="true"/>
+            android:defaultValue="true" />
+
+        <Preference
+            android:key="ALL_FILES_ACCESS"
+            android:title="@string/permission_all_files_title"
+            android:summary="@string/permission_all_files_summary_denied" />
+
+        <Preference
+            android:key="RESCAN"
+            android:title="@string/settings_rescan_title"
+            android:summary="@string/settings_rescan" />
+
+        <Preference
+            android:key="DONATE"
+            android:title="@string/donate_title"
+            android:icon="@drawable/coins"
+            android:summary="@string/donate_summary" />
 
     </PreferenceCategory>
 
@@ -312,24 +323,35 @@
         <PreferenceCategory android:title="@string/settings_about">
 
             <Preference
+                android:title="@string/settings_edition_title"
+                android:summary="@string/settings_edition_summary" />
+
+            <Preference
+                android:key="HAOKE_TOOLS"
+                android:title="@string/settings_haoke_tools_title"
+                android:summary="@string/settings_haoke_tools_summary"
+                android:icon="@drawable/ic_open_external" />
+
+            <Preference
                 android:title="@string/settings_author_title"
-                android:summary="@string/settings_author"/>
+                android:summary="@string/settings_author" />
 
             <Preference
                 android:title="@string/settings_version_title"
-                android:summary="@string/settings_version"/>
+                android:summary="@string/settings_version" />
 
             <Preference
                 android:key="CHANGELOGS"
-                android:title="@string/changelogs_title"/>
+                android:title="@string/changelogs_title" />
 
             <Preference
+                android:key="UPSTREAM_SOURCE"
                 android:title="@string/settings_source_title"
-                android:summary="@string/settings_source"/>
+                android:summary="@string/settings_source" />
 
             <Preference
                 android:title="@string/settings_licence_title"
-                android:summary="@string/settings_licence"/>
+                android:summary="@string/settings_licence" />
 
         </PreferenceCategory>
 
@@ -337,22 +359,18 @@
 
             <Preference
                 android:title="@string/settings_thanks_icons"
-                android:summary="@string/settings_thanks_icons_summary">
-            </Preference>
+                android:summary="@string/settings_thanks_icons_summary" />
 
             <Preference
                 android:title="@string/settings_thanks_doc"
-                android:summary="@string/settings_thanks_doc_summary">
-            </Preference>
+                android:summary="@string/settings_thanks_doc_summary" />
 
             <Preference
                 android:title="@string/settings_thanks_i15n"
-                android:summary="@string/settings_thanks_i15n_summary">
-            </Preference>
+                android:summary="@string/settings_thanks_i15n_summary" />
 
         </PreferenceCategory>
 
     </PreferenceScreen>
 
 </PreferenceScreen>
-

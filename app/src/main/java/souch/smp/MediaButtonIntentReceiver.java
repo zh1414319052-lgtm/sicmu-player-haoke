@@ -125,11 +125,11 @@ public class MediaButtonIntentReceiver extends BroadcastReceiver {
 
                         if (keycode == KeyEvent.KEYCODE_HEADSETHOOK && eventtime - mLastClickTime < 300) {
                             i.putExtra(MusicService.CMDNAME, MusicService.CMDNEXT);
-                            context.startService(i);
+                            startServiceSafely(context, i);
                             mLastClickTime = 0;
                         } else {
                             i.putExtra(MusicService.CMDNAME, command);
-                            context.startService(i);
+                            startServiceSafely(context, i);
                             mLastClickTime = eventtime;
                         }
 
@@ -144,6 +144,17 @@ public class MediaButtonIntentReceiver extends BroadcastReceiver {
                     abortBroadcast();
                 }
                 */
+            }
+        }
+    }
+
+    private void startServiceSafely(Context context, Intent intent) {
+        try {
+            context.startService(intent);
+        } catch (IllegalStateException e) {
+            try {
+                androidx.core.content.ContextCompat.startForegroundService(context, intent);
+            } catch (Exception ignored) {
             }
         }
     }

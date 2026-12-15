@@ -2,6 +2,7 @@
 <!--
   SicMu Player - Lightweight music player for Android
   Copyright (C) 2015  Mathieu Souchaud
+  Copyright (C) 2026  Haoke Community Optimization
 
   This program is free software: you can redistribute it and/or modify
   it under the terms of the GNU General Public License as published by
@@ -16,61 +17,75 @@
   You should have received a copy of the GNU General Public License
   along with this program.  If not, see <http://www.gnu.org/licenses/>.
 -->
-
-<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="fill_parent"
-    android:layout_height="20dp"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/song_layout"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
     android:gravity="center_vertical"
-    android:paddingLeft="2dp"
-    android:paddingRight="8dp"
-    android:id="@+id/song_layout">
+    android:minHeight="44dp"
+    android:orientation="horizontal"
+    android:paddingLeft="8dp"
+    android:paddingTop="8dp"
+    android:paddingRight="12dp"
+    android:paddingBottom="8dp">
 
-    <TextView
-        android:id="@+id/song_title"
-        android:layout_height="wrap_content"
-        android:layout_width="wrap_content"
-        android:ellipsize="end"
-        android:singleLine="true"
-        android:layout_alignParentLeft="true"
-        android:layout_toLeftOf="@+id/song_duration"
-        android:layout_marginRight="0dp"
-        />
-    <!--
-    android:layout_marginRight is a bad hack to force song_title not squeeze song_duration when
-    the text is too long. I don't know why the relativelayout don't make song_duration not squeezed.
-    Better solution (to adapt to include ImageView):
-    http://stackoverflow.com/questions/3785221/two-textviews-side-by-side-only-one-to-ellipsize
-    -->
+    <View
+        android:id="@+id/curr_play_bar"
+        android:layout_width="3dp"
+        android:layout_height="22dp"
+        android:layout_marginRight="6dp"
+        android:background="?attr/colorOnPrimary"
+        android:visibility="invisible" />
 
     <ImageView
         android:id="@+id/curr_play"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+        android:layout_width="16dp"
+        android:layout_height="16dp"
+        android:layout_marginRight="6dp"
+        android:scaleType="centerInside"
         android:src="@null"
-        android:layout_alignParentLeft="true"
-        android:layout_centerVertical="true"
-        />
+        android:visibility="gone" />
 
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/song_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:lineSpacingMultiplier="1.08"
+            android:maxLines="2" />
+
+        <TextView
+            android:id="@+id/song_subtitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:visibility="gone" />
+    </LinearLayout>
 
     <TextView
         android:id="@+id/song_duration"
-        android:layout_height="wrap_content"
         android:layout_width="wrap_content"
-        android:layout_marginLeft="4dp"
-        android:singleLine="true"
-        android:gravity="right"
-        android:layout_toLeftOf="@+id/rating_star"
-        />
+        android:layout_height="wrap_content"
+        android:layout_marginLeft="10dp"
+        android:gravity="end"
+        android:maxLines="1"
+        android:singleLine="true" />
 
     <ImageView
         android:id="@+id/rating_star"
         android:layout_width="20dp"
-        android:layout_height="match_parent"
-        app:srcCompat="@drawable/ic_star_3"
-        android:layout_alignParentRight="true"
-        android:gravity="right"
-        android:layout_centerVertical="true"
-        />
+        android:layout_height="20dp"
+        android:layout_marginLeft="8dp"
+        android:scaleType="centerInside"
+        app:srcCompat="@drawable/ic_star_0" />
 
-</RelativeLayout>
+</LinearLayout>

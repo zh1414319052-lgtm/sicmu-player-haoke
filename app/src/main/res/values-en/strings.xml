@@ -1,0 +1,367 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SicMu Player - Lightweight music player for Android
+  Copyright (C) 2015  Mathieu Souchaud
+  Copyright (C) 2026  Haoke Community Optimization
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with this program.  If not, see <http://www.gnu.org/licenses/>.
+-->
+<resources tools:ignore="MissingTranslation" xmlns:tools="http://schemas.android.com/tools">
+
+    <string name="app_name">SicMu Player</string>
+    <string name="settings_version">2.4-haoke.1</string>
+
+    <string name="permission_needed">Audio permission is required to browse and play your local music folders.</string>
+    <string name="permission_grant_action">Grant Audio Permission</string>
+    <string name="permission_all_files_title">All-files access (optional)</string>
+    <string name="permission_all_files_summary_granted">Granted: writing ID3 ratings and deleting files enabled</string>
+    <string name="permission_all_files_summary_denied">Optional on Android 11+: only needed to write ID3 ratings or delete files</string>
+    <string name="permission_all_files_dialog_title">All-files access required</string>
+    <string name="permission_all_files_dialog_message">On Android 11+, writing ID3 ratings to audio files or deleting files directly requires "All files access". Browsing and playback work without it. Open system settings now?</string>
+    <string name="permission_all_files_open_settings">Open Settings</string>
+
+    <string name="empty_library_title">No audio files found</string>
+    <string name="empty_library_subtitle">Try rescanning your library, or enable "Include all audio" to show recordings and audiobooks.</string>
+    <string name="empty_library_rescan">Rescan Library</string>
+    <string name="empty_library_include_all">Include All Audio</string>
+
+    <string name="search_hint">Search songs, filenames, artists, folders…</string>
+    <string name="search_button_desc">Search library</string>
+    <string name="search_clear_desc">Clear search</string>
+    <string name="search_close_desc">Close search</string>
+    <string name="search_result_count">%d matches</string>
+    <string name="search_no_results">No matching tracks</string>
+
+    <string name="label_sort">Sort</string>
+    <string name="label_font">Font</string>
+    <string name="label_repeat">Repeat</string>
+    <string name="label_shuffle">Shuffle</string>
+    <string name="label_rating">Rating</string>
+    <string name="label_settings">Settings</string>
+    <string name="label_play_pause">Play or pause</string>
+    <string name="label_prev">Previous track (long press: previous folder)</string>
+    <string name="label_next">Next track (long press: next folder)</string>
+    <string name="label_locate">Locate playing song (long press: fold all)</string>
+    <string name="label_more">More tools</string>
+    <string name="label_details">Toggle cover art and song details</string>
+    <string name="label_seek_bar_toggle">Toggle seek and A-B loop bar</string>
+    <string name="label_ab_loop">A-B repeat</string>
+    <string name="label_rewind_20">Rewind 20 seconds</string>
+    <string name="label_rewind_5">Rewind 5 seconds</string>
+    <string name="label_forward_5">Forward 5 seconds</string>
+    <string name="label_forward_20">Forward 20 seconds</string>
+    <string name="seek_20s">20s</string>
+    <string name="seek_5s">5s</string>
+
+    <string name="action_settings">Open settings</string>
+    <string name="advanced_settings_title">Advanced settings</string>
+    <string name="action_shake_disabled">Shake off</string>
+    <string name="action_shake_enabled">Shake on</string>
+
+    <string name="action_sort_folder">Flat folders</string>
+    <string name="action_sort_artist">Artists &amp; albums</string>
+    <string name="action_sort_tree">Folder tree</string>
+    <string name="action_sort_by">Sort by</string>
+    <string name="action_sort">Sort library by</string>
+
+    <string name="action_music_mode">Music mode</string>
+    <string name="action_edit_mode">Edit mode</string>
+
+    <string name="ic_action_edit_folder">Folder: %s</string>
+    <string name="ic_action_edit_song">Song: %s</string>
+
+    <string name="action_rate_group">Rate unrated songs in folder</string>
+    <string name="action_rate_group_overwrite">Rate all songs in folder (overwrite)</string>
+    <string name="action_rate_song">Rate song</string>
+    <string name="action_locate_in_tree">Locate in folder tree</string>
+
+    <string name="action_rescan">Rescan folder</string>
+    <string name="start_rescan">Scanning: </string>
+    <string name="rescanned">Rescanned: </string>
+
+    <string name="action_delete_song">Delete audio file</string>
+    <string name="action_ask_delete_song">Permanently delete %s from device storage?</string>
+    <string name="action_delete_song_ok">Deleted %s</string>
+    <string name="action_delete_song_nok">Could not delete %s</string>
+
+    <string name="action_min_rating">Minimum rating filter</string>
+    <string name="action_set_rating_folder">Set rating for folder: %s</string>
+    <string name="action_set_rating_song">Set rating for song: %s</string>
+    <string name="action_set_rating_song_failed">Another rating operation is already in progress</string>
+
+    <string name="songs_have_been_rated">%d songs updated</string>
+    <string name="current_rating_idx">current</string>
+
+    <string name="uninitialized_default_rating">Default rating for unrated songs</string>
+    <string-array name="uninitialized_default_rating_values">
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+    </string-array>
+    <string-array name="uninitialized_default_rating_entries">
+        <item>1 star</item>
+        <item>2 stars</item>
+        <item>3 stars</item>
+        <item>4 stars</item>
+        <item>5 stars</item>
+    </string-array>
+
+    <string name="action_play">Play</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_next">Next</string>
+    <string name="action_prev">Previous</string>
+
+    <string name="show_song_details">Song details</string>
+    <string name="popup_song_info_title">Song details</string>
+    <string name="popup_song_artist">Artist: %s</string>
+    <string name="popup_song_album">Album: %s</string>
+    <string name="popup_song_title">Title: %s</string>
+    <string name="popup_song_filename">Filename: %s</string>
+    <string name="popup_song_duration">Duration: %s</string>
+    <string name="popup_song_track">Track: %s</string>
+    <string name="popup_song_year">Year: %s</string>
+    <string name="popup_song_rating">Rating: %s</string>
+    <string name="popup_song_mime">Format: %s</string>
+    <string name="popup_song_path">Path: %s</string>
+    <string name="popup_song_rating_unset">Unrated</string>
+    <string name="popup_song_year_unknown">Unknown</string>
+    <string name="popup_song_track_unknown">None</string>
+
+    <string name="app_playing">SicMu playing</string>
+    <string name="notification_channel_name">Music playback</string>
+    <string name="notification_channel_desc">Controls for active audio playback</string>
+
+    <string name="explain_playback_speed">Tap to choose speed, or swipe to adjust</string>
+    <string name="playback_speed_dialog_title">Playback speed</string>
+    <string name="playback_speed_toast">Playback speed: %s</string>
+    <string name="playback_speed_unsupported">Playback speed adjustment requires Android 6.0+</string>
+    <string name="shuffle_enabled_toast">Shuffle: On</string>
+    <string name="shuffle_disabled_toast">Shuffle: Off</string>
+    <string name="track_looper_set_a">A-B Loop: Point A set (%s)</string>
+    <string name="track_looper_set_ab">A-B Loop: %1$s – %2$s</string>
+    <string name="track_looper_invalid_range">Point B must be after point A</string>
+    <string name="track_looper_off">A-B Loop: Off</string>
+    <string name="playback_error">Unable to play this audio file</string>
+    <string name="open_file_failed">Unable to open audio file: %s</string>
+
+    <string name="focus_error">Could not acquire audio focus</string>
+    <string name="settings_title">Settings</string>
+
+    <string name="action_fold">Fold</string>
+    <string name="action_unfold">Unfold</string>
+
+    <string name="settings_theme_title_free">Theme (only available on pro version)</string>
+    <string name="settings_theme_title">Theme</string>
+    <string-array name="settings_theme_entries">
+        <item>Dark Vinyl (Red)</item>
+        <item>Midnight Dark</item>
+        <item>Clean Light</item>
+        <item>Follow System</item>
+    </string-array>
+    <string-array name="settings_theme_values">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+    </string-array>
+
+    <string name="settings_song_view">Library &amp; folder tree</string>
+    <string name="settings_fold_title">Folder state on startup</string>
+    <string-array name="settings_fold_entries">
+        <item>Folded</item>
+        <item>Unfolded</item>
+    </string-array>
+    <string-array name="settings_fold_values">
+        <item>0</item>
+        <item>1</item>
+    </string-array>
+    <string name="settings_unfold_subgroup">Unfold all subgroups</string>
+    <string name="settings_unfold_subgroup_summary">When enabled, tapping a group expands all subgroups and songs at once.</string>
+    <string name="settings_unfold_subgroup_threshold">Auto-expand threshold</string>
+    <string name="settings_unfold_subgroup_threshold_default">18</string>
+    <string name="settings_unfold_subgroup_threshold_summary">Auto-expand subgroups when a group has fewer than %d songs</string>
+
+    <string name="settings_sleep_timer">Sleep timer</string>
+    <string name="settings_sleep_timer_start">Start sleep timer</string>
+    <string name="settings_sleep_timer_stop">Stop sleep timer</string>
+    <string name="settings_sleep_timer_delay">Sleep timer delay (minutes)</string>
+    <string name="settings_sleep_timer_remaining">Playback will pause at: %s</string>
+    <string name="settings_sleep_timer_delay_wrong">Sleep timer delay must be a positive number</string>
+
+    <string name="settings_song_view_font">Display &amp; typography</string>
+    <string name="settings_text_size_choosed">Use large font</string>
+    <string name="settings_text_size_choosed_default">false</string>
+    <string name="settings_text_size">Font size:</string>
+    <string name="settings_text_size_small">Regular</string>
+    <string name="settings_text_size_bold">Large</string>
+    <string name="settings_text_size_regular">Regular font size</string>
+    <string name="settings_text_size_regular_default">15</string>
+    <string name="settings_text_size_big">Large font size</string>
+    <string name="settings_text_size_big_default">19</string>
+    <string name="settings_text_size_ratio">Group / song font ratio</string>
+    <string name="settings_text_size_ratio_default">1.1</string>
+    <string name="settings_wrap_titles">Wrap long titles (up to 2 lines)</string>
+    <string name="settings_wrap_titles_summary">Show long titles and filenames across up to 2 lines instead of truncating early</string>
+
+    <string name="settings_ratings_not_written_title">Pending rating writes</string>
+    <string name="settings_ratings_not_written">Show ratings not yet written to audio tags</string>
+    <string name="settings_ratings_are_in_sync">All song ratings are synced to files</string>
+
+    <string name="settings_rescan_title">Rescan media library</string>
+    <string name="settings_rescan">Scan storage for newly added or removed audio files</string>
+    <string name="settings_rescan_disabled">Legacy rescan broadcast disabled on Android 4.4+.</string>
+    <string name="settings_rescan_triggered">Media scan started…</string>
+    <string name="settings_rescan_storage">Scanning %s</string>
+    <string name="settings_rescan_finished">Media scan finished. Reloading library…</string>
+    <string name="settings_rescan_purge">File (%s) is missing on storage. Remove its MediaStore entry?</string>
+
+    <string name="settings_media_button_start_app_title">Media buttons auto-start</string>
+    <string name="settings_media_button_start_app">Allow headset or Bluetooth media buttons to start playback when closed.</string>
+
+    <string name="settings_autoscroll">Auto-scroll to current song</string>
+    <string name="settings_autoscroll_summary">Automatically unfold and scroll to the next song when tracks change</string>
+
+    <string name="settings_songpos_title">Remember playback position</string>
+    <string name="settings_songpos">Resume from the last playback position when reopening the app.</string>
+
+    <string name="settings_shuffle_title">Shuffle</string>
+    <string name="settings_shuffle">Pick the next song randomly</string>
+
+    <string name="settings_scrobble_title">Scrobble</string>
+    <string name="settings_scrobble">Send played tracks to Last.fm or Libre.fm (requires Scrobble Droid or Simple Last.fm Scrobbler)</string>
+
+    <string name="settings_vibrate_title">Haptic feedback</string>
+    <string name="settings_vibrate">Subtle vibration when tapping controls or tracks.</string>
+
+    <string name="settings_root_folder">Root folders</string>
+    <string name="settings_root_folder_summary">Path does not exist on this device: %s</string>
+    <string name="settings_root_folder_filter">Restrict library to root folders</string>
+    <string name="settings_root_folder_filter_summary">Only load audio files inside the root folders above (when off, root folders only trim path prefixes)</string>
+    <string name="settings_include_all_audio">Include all audio (recordings &amp; audiobooks)</string>
+    <string name="settings_include_all_audio_summary">Include voice recordings, podcasts and audiobooks not tagged as music</string>
+
+    <string name="settings_accelerometer">Shake to skip</string>
+    <string name="settings_accelerometer_summary">Shake phone to skip to the next song.</string>
+    <string name="settings_accelerometer_threshold">Shake sensitivity threshold</string>
+    <string name="settings_default_shake_threshold">100</string>
+    <string name="settings_no_accelerometer">No accelerometer detected. Shake control is disabled.</string>
+
+    <string name="settings_rating">Enable star ratings</string>
+    <string name="settings_rating_summary">Show and filter by ID3 star ratings (disable to save battery)</string>
+    <string name="settings_min_rating">Minimum rating</string>
+
+    <string name="settings_help">Help &amp; gestures</string>
+    <string name="settings_help_summary">Learn folder-tree gestures, shortcuts and hidden features</string>
+
+    <string name="help_start_song">Play a song</string>
+    <string name="help_start_song_summary">Tap any song in the tree to start playing immediately.</string>
+    <string name="help_start_group">Play from a folder</string>
+    <string name="help_start_group_summary">Long press a folder or group and choose Play to start from its first track.</string>
+    <string name="help_next_group">Jump to next / previous folder</string>
+    <string name="help_next_group_summary">Long press the Next or Previous button to jump directly to the next or previous folder.</string>
+    <string name="help_unfold_group">Fold / unfold folders</string>
+    <string name="help_unfold_group_summary">Tap any folder or group header to expand or collapse it.</string>
+    <string name="help_scroll">Locate current song</string>
+    <string name="help_scroll_summary">Tap the locate button to unfold and jump to the playing song. Long press it to fold all other branches.</string>
+    <string name="help_lock">Keep screen unlocked</string>
+    <string name="help_lock_summary">Prevents lock screen only while the app is in foreground (device dependent).</string>
+    <string name="help_root_folders">Root folders &amp; filtering</string>
+    <string name="help_root_folders_summary">Customize root folders in settings (separate multiple paths with ";"). By default they shorten displayed paths; enable "Restrict library to root folders" to scan only those folders.</string>
+    <string name="help_background">Background playback</string>
+    <string name="help_background_summary">Press Home or Back while playing to keep music playing smoothly in the background.</string>
+    <string name="help_quit">Close app</string>
+    <string name="help_quit_summary">Press Back while paused to exit and release playback resources cleanly.</string>
+    <string name="help_stop">Idle behavior</string>
+    <string name="help_stop_summary">When paused, the service stays lightweight until Android reclaims memory.</string>
+    <string name="help_mediabutton">Headset &amp; Bluetooth controls</string>
+    <string name="help_mediabutton_summary">Supports Bluetooth headphones, wearables and car radios (play/pause, next, previous, track info).</string>
+    <string name="help_mediabutton_autostart">Media buttons auto-start</string>
+    <string name="help_mediabutton_autostart_summary">Pressing a headset button can resume playback when closed. Toggle this in Settings.</string>
+    <string name="help_details_menu">Cover art &amp; song details</string>
+    <string name="help_details_menu_summary">Tap the vinyl disc icon at top-left to expand cover art, track info and star ratings. Swipe cover art left/right to browse folder images.</string>
+    <string name="help_seek_menu">Seek bar, speed &amp; A-B loop</string>
+    <string name="help_seek_menu_summary">Tap the total duration at top-right to open ±5s / ±20s jump buttons, playback speed picker and A-B loop controls.</string>
+    <string name="help_donate">Tap 3 times on Donate to permanently hide the occasional reminder.</string>
+    <string name="help_context_menu">Long-press context menu</string>
+    <string name="help_context_menu_summary">Long press any folder or song to rate, view full details, rescan or delete files.</string>
+
+    <string name="settings_misc">Playback &amp; system</string>
+    <string name="settings_about">About</string>
+    <string name="settings_about_summary">Version, upstream attribution, license and Haoke Tools</string>
+
+    <string name="settings_edition_title">Community Edition</string>
+    <string name="settings_edition_summary">Community-enhanced build based on SicMu Player (souch/SMP)</string>
+    <string name="settings_haoke_tools_title">Haoke Tools</string>
+    <string name="settings_haoke_tools_summary">https://haoke.org</string>
+    <string name="open_browser_failed">No external browser found to open this link.</string>
+
+    <string name="settings_version_title">Version</string>
+    <string name="settings_author_title">Original Author</string>
+    <string name="settings_author">Mathieu Souchaud</string>
+    <string name="settings_source_title">Upstream Source</string>
+    <string name="settings_source">https://gitlab.com/souch/SMP</string>
+    <string name="settings_licence_title">License</string>
+    <string name="settings_licence">GNU GPLv3</string>
+    <string name="donate_title">Support upstream author</string>
+    <string name="save_backup_title">Export ratings backup</string>
+    <string name="save_backup_summary">Save song star ratings to a ZIP backup file</string>
+    <string name="load_backup_title">Import ratings backup</string>
+    <string name="load_backup_summary">Restore song star ratings from a ZIP backup file</string>
+    <string name="backup_save_success">Ratings backup saved</string>
+    <string name="backup_save_failed">Failed to save backup</string>
+    <string name="backup_restore_success">Backup restored (%d songs updated)</string>
+    <string name="backup_restore_failed">Failed to restore backup</string>
+    <string name="donate_summary">If you enjoy SicMu Player, consider supporting the upstream author!</string>
+    <string name="buy_pro_summary">If you enjoy SicMu Player, consider supporting the upstream author!</string>
+    <string name="show_donate_disabled">Donate reminder disabled</string>
+    <string name="close">Close</string>
+
+    <string name="changelogs_title">Changelogs</string>
+    <string name="changelogs_header">What\'s new</string>
+
+    <string name="settings_thanks">Special thanks</string>
+    <string name="settings_thanks_icons">Icons</string>
+    <string name="settings_thanks_icons_summary">Daniele De Santis &amp; WPZOOM (icons found on iconfinder.com)</string>
+    <string name="settings_thanks_doc">Tutorial</string>
+    <string name="settings_thanks_doc_summary">Sue Smith (Android music player tutorials)</string>
+    <string name="settings_thanks_i15n">Translations</string>
+    <string name="settings_thanks_i15n_summary">Mladen Pejaković (Serbian), Jerônimo Cordoni Pellegrini (Portuguese), Mehmet Gülmen (Turkish), Haoke Community (Simplified Chinese)</string>
+    <string name="settings_locked">Allow screen lock</string>
+    <string name="settings_unlocked">Keep screen unlocked</string>
+
+    <string name="settings_show_filename">Show filenames</string>
+    <string name="settings_show_filename_summary">Display actual audio filenames (e.g. 01_track.flac) instead of ID3 titles</string>
+
+    <string name="settings_show_remaining_time">Show remaining time</string>
+    <string name="settings_show_remaining_time_summary">Show countdown remaining time instead of elapsed time</string>
+
+    <string name="settings_hide_navigation_bar">Auto-hide navigation bar</string>
+    <string name="settings_hide_navigation_bar_summary">Hide the system bottom navigation bar for extra list space</string>
+
+    <string name="settings_show_group_total_time">Show folder total duration</string>
+    <string name="settings_show_group_total_time_summary">Display total playback duration on collapsed folders instead of track count</string>
+
+    <string name="action_repeat_title">Repeat mode</string>
+    <string name="action_repeat_all">Repeat all songs</string>
+    <string name="action_repeat_one">Repeat current track</string>
+    <string name="action_repeat_group">Repeat current folder</string>
+    <string name="action_repeat_not">Stop at end of folder</string>
+    <string name="action_stop_at_end_of_track">Stop after current track</string>
+
+    <string name="enabled">Enabled</string>
+    <string name="disabled">Disabled</string>
+
+</resources>
