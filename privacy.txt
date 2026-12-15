@@ -1,4 +1,3 @@
-SicMu Player Pro does not collect your data, nor share your data to other enterprise or organizations.
+SicMu Player (Haoke Community Edition) performs all audio playback, folder browsing, lyrics parsing, equalizer processing, and queue management completely offline on your device.
 
-Contact us:
-    infomat2022@gmail.com
+The optional INTERNET permission is used solely for read-only HTTPS verification of Ed25519-signed release notifications from https://haoke.org/api/client-updates/v1/souch.smp.haoke/stable. No personal data, library metadata, or telemetry is collected or shared.
